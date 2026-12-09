@@ -18,6 +18,18 @@ from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_s
 
 
 from .vendors import VendorRegistry, category_hint
+from .vendor_update import update_registry
+
+
+class VendorWorker(QObject):
+    finished = Signal(object)
+
+    @Slot()
+    def run(self):
+        try:
+            self.finished.emit(update_registry())
+        except Exception as error:
+            self.finished.emit((0, 0, [str(error)]))
 
 
 class IPItem(QTableWidgetItem):
@@ -69,6 +81,9 @@ class MainWindow(QMainWindow):
         self.vendor_button = QPushButton('Import vendor CSV')
         self.vendor_button.clicked.connect(self.import_vendors)
         toolbar.addWidget(self.vendor_button)
+        self.update_button = QPushButton('Update vendor database')
+        self.update_button.clicked.connect(self.update_vendors)
+        toolbar.addWidget(self.update_button)
         toolbar.addWidget(self.scan_button)
         layout.addLayout(toolbar)
         self.network_label = QLabel(interfaces())
@@ -117,6 +132,8 @@ class MainWindow(QMainWindow):
         if self.thread is not None or self.closing:
             return
         self.scan_button.setEnabled(False)
+        self.vendor_button.setEnabled(False)
+        self.update_button.setEnabled(False)
         self.progress.show()
         self.status.setText("Reading local Windows ARP cache…")
         self.thread = QThread(self)
@@ -151,6 +168,42 @@ class MainWindow(QMainWindow):
         current = sum(subnet_status(d.ip, entries) != "Outside current subnets" for d in devices)
         self.summary.setText(f"{len(devices)} cached | {current} current subnet | {len(devices)-current} outside")
         self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
+
+    @Slot()
+    def update_vendors(self):
+        if self.thread is not None or self.closing:
+            return
+        self.scan_button.setEnabled(False)
+        self.vendor_button.setEnabled(False)
+        self.update_button.setEnabled(False)
+        self.progress.show()
+        self.status.setText('Downloading official IEEE registries…')
+        self.thread = QThread(self)
+        self.worker = VendorWorker()
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.finished.connect(self.vendor_done)
+        self.worker.finished.connect(self.thread.quit)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self.thread_done)
+        self.thread.start()
+
+    @Slot(object)
+    def vendor_done(self, result):
+        count, completed, errors = result
+        self.vendors = VendorRegistry()
+        self.table.setSortingEnabled(False)
+        for row in range(self.table.rowCount()):
+            mac = self.table.item(row, 1).text()
+            value = self.vendors.lookup(mac)
+            self.table.item(row, 7).setText(value)
+            self.table.item(row, 7).setToolTip(value)
+        self.table.setSortingEnabled(True)
+        self.filter_rows(self.search.text())
+        self.status.setText(f'Vendor database: {len(self.vendors.entries)} prefixes; {completed}/3 registries updated')
+        if errors and not self.closing:
+            QMessageBox.warning(self, 'Vendor update incomplete', '\n'.join(errors))
 
     @Slot()
     def import_vendors(self):
@@ -201,6 +254,8 @@ class MainWindow(QMainWindow):
         self.thread = None
         self.worker = None
         self.scan_button.setEnabled(True)
+        self.vendor_button.setEnabled(True)
+        self.update_button.setEnabled(True)
         self.progress.hide()
         if self.closing:
             self.close()

@@ -9,6 +9,9 @@ if not exist ".venv\Scripts\python.exe" (
 if errorlevel 1 goto fail
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
 if errorlevel 1 goto fail
+echo Preparing offline vendor database...
+".venv\Scripts\python.exe" -m sentinel.vendor_update --if-missing
+if errorlevel 1 echo Vendor download incomplete. You can retry inside ARGUS Sentinel.
 echo Installation complete. Double-click run.bat.
 pause
 exit /b 0

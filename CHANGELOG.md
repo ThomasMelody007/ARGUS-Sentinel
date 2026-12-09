@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.5 — Automatic vendor database setup
+- Download IEEE registries during installation when no local database exists.
+- Add background vendor update button with partial failure reporting.
+- Retain offline lookup and manual imports; failed downloads do not block installation.
+
 ## v0.2.4 — Offline vendor lookup
 - Import and persist IEEE registry CSV files with longest-prefix lookup.
 - Add registered vendor and conservative category columns.

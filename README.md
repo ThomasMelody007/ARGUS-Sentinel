@@ -4,7 +4,7 @@
 
 ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop application developed by **ARGUS Intelligence**.
 
-> **Status: v0.2.4 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
+> **Status: v0.2.5 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
 
 ## Features available now
 - Double-click device details and persistent local custom names (keyed by MAC address)
@@ -12,7 +12,7 @@ ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop app
 - Numerical IP sorting, current-subnet labels, conservative MAC identity hints and refresh activity indicator
 - Local IPv4 interface and subnet inventory
 - Searchable, sortable device table with MAC address type classification
-- Active Nmap scanning, vendor and hostname resolution remain planned
+- Active Nmap scanning and hostname resolution remain planned
 - Dark-themed native Windows dashboard (PySide6)
 - Read-only local Windows ARP cache listing with IP and MAC addresses
 - Local SQLite device history (first/last observation)
@@ -56,3 +56,5 @@ py -m pytest -q
 
 ## Offline vendor lookup
 Download IEEE registry CSV files from https://standards-oui.ieee.org/oui/oui.csv (MA-L), https://standards-oui.ieee.org/oui28/mam.csv (MA-M), or https://standards-oui.ieee.org/oui36/oui36.csv (MA-S). Use Import vendor CSV in the app. Imports merge and persist locally. No registry is bundled. Registered organization is not necessarily the device manufacturer; private MACs are not attributed. Category hints are limited to local computer and VRRP router. Hostnames and active scanning remain pending.
+
+Installation now automatically downloads IEEE registries if no local vendor database exists. Use Update vendor database to refresh all three registries. Downloads are optional for app operation; existing data is retained on failed downloads. Manual CSV import remains available. Only public registry files are requested; device addresses are not sent.
