@@ -37,6 +37,7 @@ class MainWindow(QMainWindow):
         self.resize(1000, 650)
         self.thread: QThread | None = None
         self.worker: ScannerWorker | None = None
+        self.closing = False
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -80,7 +81,7 @@ class MainWindow(QMainWindow):
         self.table.setAlternatingRowColors(True)
 
     def start_scan(self) -> None:
-        if self.thread is not None:
+        if self.thread is not None or self.closing:
             return
         self.scan_button.setEnabled(False)
         self.status.setText("Reading local Windows ARP cache…")
@@ -99,6 +100,8 @@ class MainWindow(QMainWindow):
 
     @Slot(object)
     def scan_done(self, devices: list[Device]) -> None:
+        if self.closing:
+            return
         self.table.setRowCount(len(devices))
         for row, device in enumerate(devices):
             for column, value in enumerate((device.ip, device.mac, device.source)):
@@ -110,6 +113,8 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def scan_failed(self, message: str) -> None:
+        if self.closing:
+            return
         QMessageBox.warning(self, "Discovery failed", message)
         self.status.setText("Discovery failed — check permissions and retry")
 
@@ -118,6 +123,16 @@ class MainWindow(QMainWindow):
         self.thread = None
         self.worker = None
         self.scan_button.setEnabled(True)
+        if self.closing:
+            self.close()
+
+    def closeEvent(self, event) -> None:
+        if self.thread is not None:
+            self.closing = True
+            self.status.setText("Waiting for discovery to finish before closing…")
+            event.ignore()
+            return
+        super().closeEvent(event)
 
 
 def main() -> int:
