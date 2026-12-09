@@ -1,10 +1,12 @@
 """Local interface counters only; no packet capture."""
 import time
+import csv
+from datetime import datetime, timezone
 from collections import deque
 import psutil
 from PySide6.QtCore import QTimer, Qt, QPointF
 from PySide6.QtGui import QPainter, QColor, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QFileDialog, QMessageBox, QGridLayout
 
 def rate(previous, current, elapsed):
     if elapsed <= 0 or current < previous:
@@ -77,11 +79,24 @@ class TrafficPage(QWidget):
             self.values.append(value)
             metrics.addLayout(column,1)
         layout.addLayout(metrics)
+        stats = QGridLayout()
+        self.stats = []
+        for i, title in enumerate(('Session received', 'Session sent', 'Average download', 'Average upload', 'Peak download', 'Peak upload', 'Packets received', 'Packets sent')):
+            caption = QLabel(title)
+            caption.setObjectName('subtitle')
+            value = QLabel('—')
+            stats.addWidget(caption, (i//4)*2, i%4)
+            stats.addWidget(value, (i//4)*2+1, i%4)
+            self.stats.append(value)
+        layout.addLayout(stats)
+        export = QPushButton('Export recent samples (CSV)')
+        export.clicked.connect(self.export_csv)
+        layout.addWidget(export)
         legend = QLabel('Download (green)   •   Upload (blue)')
         layout.addWidget(legend)
         self.graph = TrafficGraph()
         layout.addWidget(self.graph,1)
-        self.status = QLabel('Stopped • totals are OS interface counters, not session usage.')
+        self.status = QLabel('Stopped • top totals are OS counters; session statistics reset on start or interface refresh.')
         layout.addWidget(self.status)
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
@@ -106,6 +121,12 @@ class TrafficPage(QWidget):
     def reset(self, *_):
         self.previous = None
         self.previous_time = None
+        self.totals = [0, 0, 0, 0]
+        self.peaks = [0.0, 0.0]
+        self.elapsed = 0.0
+        self.records = deque(maxlen=3600)
+        for value in self.stats:
+            value.setText('—')
         self.graph.samples.clear()
         self.graph.update()
         for value in self.values:
@@ -122,17 +143,45 @@ class TrafficPage(QWidget):
             self.timer.start()
             self.sample()
 
+    def export_csv(self):
+        if not self.records:
+            QMessageBox.information(self, 'Export traffic', 'No samples recorded yet.')
+            return
+        path, _ = QFileDialog.getSaveFileName(self, 'Export traffic', 'traffic.csv', 'CSV files (*.csv)')
+        if not path:
+            return
+        try:
+            with open(path, 'w', newline='', encoding='utf-8') as file:
+                writer = csv.writer(file)
+                writer.writerow(['utc_time','interface','interval_seconds','received_bytes','sent_bytes','received_packets','sent_packets','download_bytes_per_second','upload_bytes_per_second'])
+                writer.writerows(self.records)
+        except OSError as error:
+            QMessageBox.warning(self, 'Export failed', str(error))
+
     def sample(self):
         try:
             counter = psutil.net_io_counters(pernic=True).get(self.interface.currentText())
             if counter is None:
-                self.reset()
+                self.previous = self.previous_time = None
                 self.status.setText('Interface unavailable; refresh interfaces.')
                 return
             now = time.monotonic()
-            current = (counter.bytes_recv, counter.bytes_sent)
+            current = (counter.bytes_recv, counter.bytes_sent, counter.packets_recv, counter.packets_sent)
             if self.previous is not None:
-                rates = tuple(rate(a,b,now-self.previous_time) for a,b in zip(self.previous,current))
+                elapsed = now-self.previous_time
+                if elapsed <= 0 or any(b < a for a,b in zip(self.previous,current)):
+                    self.previous, self.previous_time = current, now
+                    self.status.setText('Counter reset; interval skipped.')
+                    return
+                delta = [b-a for a,b in zip(self.previous,current)]
+                rates = tuple(d/elapsed for d in delta[:2])
+                self.elapsed += elapsed
+                self.totals = [a+b for a,b in zip(self.totals,delta)]
+                self.peaks = [max(a,b) for a,b in zip(self.peaks,rates)]
+                self.records.append((datetime.now(timezone.utc).isoformat(), self.interface.currentText(), elapsed, *delta, *rates))
+                stats = [size(v) for v in self.totals[:2]] + [size(v/self.elapsed)+'/s' for v in self.totals[:2]] + [size(v)+'/s' for v in self.peaks] + [f'{v:,}' for v in self.totals[2:]]
+                for label, value in zip(self.stats, stats):
+                    label.setText(value)
                 self.graph.samples.append(rates)
                 for label, value in zip(self.values[:2], rates):
                     label.setText(size(value)+'/s')
@@ -140,7 +189,7 @@ class TrafficPage(QWidget):
             for label,value in zip(self.values[2:],current):
                 label.setText(size(value))
             self.graph.update()
-            self.status.setText('Monitoring • OS counters; includes local network traffic.')
+            self.status.setText('Monitoring • local traffic included; export retains latest 3,600 samples.')
         except Exception as error:
-            self.reset()
+            self.previous = self.previous_time = None
             self.status.setText('Sampling failed: '+str(error))

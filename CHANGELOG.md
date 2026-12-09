@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.1 — Advanced traffic statistics
+- Session byte and packet totals, time-weighted average rates and peak sampled rates.
+- Export latest 3,600 interval samples to CSV.
+- Skip counter resets and preserve accumulated statistics across sampling failures.
+- Session resets on start, interface change or interface refresh; no persistent automatic history.
+
 ## v0.5.0 — Traffic intelligence
 - Dedicated local interface traffic page with opt-in one-second sampling.
 - Download/upload rates, OS byte totals and rolling 120-sample graph.
