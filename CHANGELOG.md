@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.2 — Inventory usability
+- Add adjustable column widths and full-text tooltips.
+- Add current-subnet-only filtering and separate cached-device counts.
+- Manufacturer lookup, hostname resolution and active scanning remain pending.
+
 ## v0.2.1 — Device inventory refinement
 - Sort IP addresses numerically.
 - Distinguish current-subnet and outside-subnet cached addresses.

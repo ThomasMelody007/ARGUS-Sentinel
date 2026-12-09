@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox,
 )
 
 from . import __version__
@@ -70,10 +70,15 @@ class MainWindow(QMainWindow):
         self.search.setPlaceholderText('Filter by IP, MAC, subnet or identity hint…')
         self.search.textChanged.connect(self.filter_rows)
         layout.addWidget(self.search)
+        self.current_only = QCheckBox('Current subnets only')
+        self.current_only.toggled.connect(lambda _: self.filter_rows(self.search.text()))
+        layout.addWidget(self.current_only)
 
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        for col, width in enumerate((150, 180, 180, 190, 210, 300)):
+            self.table.setColumnWidth(col, width)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         layout.addWidget(self.table)
@@ -126,12 +131,14 @@ class MainWindow(QMainWindow):
         for row, device in enumerate(devices):
             for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac))):
                 item = IPItem(value) if column == 0 else QTableWidgetItem(value)
+                item.setToolTip(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table.setItem(row, column, item)
         self.table.setSortingEnabled(True)
         self.filter_rows(self.search.text())
         self.network_label.setText(interfaces())
-        self.summary.setText(f"{len(devices)} cached devices")
+        current = sum(subnet_status(d.ip, entries) != "Outside current subnets" for d in devices)
+        self.summary.setText(f"{len(devices)} cached | {current} current subnet | {len(devices)-current} outside")
         self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
 
     @Slot(str)
@@ -139,7 +146,9 @@ class MainWindow(QMainWindow):
         query = query.casefold().strip()
         for row in range(self.table.rowCount()):
             values = [self.table.item(row, col) for col in range(self.table.columnCount())]
-            self.table.setRowHidden(row, not any(query in item.text().casefold() for item in values if item is not None))
+            outside = values[4] is not None and values[4].text() == "Outside current subnets"
+            matches = any(query in item.text().casefold() for item in values if item is not None)
+            self.table.setRowHidden(row, not matches or (self.current_only.isChecked() and outside))
 
     @Slot(str)
     def scan_failed(self, message: str) -> None:
