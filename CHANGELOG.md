@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 — Trust labels and activity history
+- Manual persistent MAC trust labels: Unknown, Trusted, Review.
+- Local cache change history with subnet scope and UTC timestamps.
+- Reset comparison baseline when subnet scope changes; retain latest 10,000 events.
+- Activity dialog displays latest 500 events.
+
 ## v0.3.0 — Live cache monitoring
 - Optional periodic local ARP cache refresh with adjustable interval and start/stop controls.
 - Display current-subnet cache appearance and absence counts relative to previous refresh.

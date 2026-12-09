@@ -63,3 +63,6 @@ Vendor updates fall back to the public Wireshark manufacturer registry (https://
 
 ## Live cache monitoring
 Click Start monitoring on a network you are authorised to monitor. Choose a 5–300 second refresh interval. Changes refer only to cached IP/MAC pairs on current subnets, not actual connectivity. Stop monitoring to disable automatic refresh. Device details show stored UTC observation timestamps. Monitoring starts disabled.
+
+## Trust and activity
+Select a device and click Set device trust to assign a local MAC label. Labels are not authentication and can carry across networks. Activity history displays up to 500 recent cache changes; the local database retains up to 10,000 events. Changes are recorded only during monitoring, with a new baseline when subnet scope changes. Identical subnets on different networks cannot be distinguished reliably.

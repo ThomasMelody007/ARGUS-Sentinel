@@ -8,12 +8,12 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings, QTimer
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog,
 )
 
 from . import __version__
 from .scanner import Device, discover
-from .storage import save_devices, read_history
+from .storage import save_devices, read_history, record_changes, recent_changes
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
 
 
@@ -62,6 +62,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings('ARGUS Intelligence', 'Sentinel')
         self.vendors = VendorRegistry()
         self.previous = None
+        self.previous_scope = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.start_scan)
 
@@ -101,6 +102,12 @@ class MainWindow(QMainWindow):
         monitor.addWidget(self.monitor_button)
         monitor.addWidget(self.interval)
         monitor.addWidget(self.events, 1)
+        history_button = QPushButton('Activity history')
+        history_button.clicked.connect(self.show_history)
+        monitor.addWidget(history_button)
+        trust_button = QPushButton('Set device trust')
+        trust_button.clicked.connect(self.set_trust)
+        monitor.addWidget(trust_button)
         layout.addLayout(monitor)
         self.network_label = QLabel(interfaces())
         self.network_label.setWordWrap(True)
@@ -113,10 +120,10 @@ class MainWindow(QMainWindow):
         self.current_only.toggled.connect(lambda _: self.filter_rows(self.search.text()))
         layout.addWidget(self.current_only)
 
-        self.table = QTableWidget(0, 9)
-        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT", "CUSTOM NAME", "REGISTERED VENDOR", "CATEGORY"])
+        self.table = QTableWidget(0, 10)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT", "CUSTOM NAME", "REGISTERED VENDOR", "CATEGORY", "TRUST"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        for col, width in enumerate((130, 150, 145, 150, 175, 190, 130, 180, 130)):
+        for col, width in enumerate((130, 150, 145, 150, 175, 190, 130, 180, 130, 110)):
             self.table.setColumnWidth(col, width)
         self.table.setColumnHidden(2, True)
         self.table.setColumnHidden(3, True)
@@ -186,13 +193,19 @@ class MainWindow(QMainWindow):
         entries = local_interfaces()
         if self.timer.isActive():
             current_keys = {(d.ip, d.mac) for d in devices if subnet_status(d.ip, entries) != 'Outside current subnets'}
-            if self.previous is not None:
+            scope = tuple(sorted(str(iface.network) for _, iface in entries))
+            if self.previous is not None and scope == self.previous_scope:
+                try:
+                    record_changes(current_keys - self.previous, self.previous - current_keys, '|'.join(scope))
+                except Exception as error:
+                    self.status.setText(str(error))
                 self.events.setText(f'Cache changes: {len(current_keys - self.previous)} appeared | {len(self.previous - current_keys)} absent')
             else:
                 self.events.setText(f'Baseline: {len(current_keys)} cached observations')
             self.previous = current_keys
+            self.previous_scope = scope
         for row, device in enumerate(devices):
-            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str), self.vendors.lookup(device.mac), category_hint(device.mac, subnet_status(device.ip, entries)))):
+            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str), self.vendors.lookup(device.mac), category_hint(device.mac, subnet_status(device.ip, entries)), self.settings.value('trust/' + device.mac, 'Unknown', type=str))):
                 item = IPItem(value) if column == 0 else QTableWidgetItem(value)
                 item.setToolTip(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -252,6 +265,44 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(self, 'Vendor registry', f'{count} prefixes imported. Refresh to apply.')
         self.start_scan()
+
+    def set_trust(self):
+        row = self.table.currentRow()
+        if row < 0:
+            return
+        mac = self.table.item(row, 1).text()
+        value, ok = QInputDialog.getItem(self, 'Device trust', 'Manual label for this MAC (not authentication):', ['Unknown', 'Trusted', 'Review'], 0, False)
+        if ok:
+            self.settings.setValue('trust/' + mac, value)
+            self.table.setSortingEnabled(False)
+            for r in range(self.table.rowCount()):
+                if self.table.item(r, 1).text() == mac:
+                    self.table.item(r, 9).setText(value)
+                    self.table.item(r, 9).setToolTip(value)
+            self.table.setSortingEnabled(True)
+            self.filter_rows(self.search.text())
+
+    def show_history(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Cached observation activity — latest 500 events')
+        dialog.resize(900, 450)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel('Cache changes are not proof of connectivity. Times are UTC.'))
+        table = QTableWidget(0, 5)
+        table.setHorizontalHeaderLabels(['UTC TIME', 'EVENT', 'IP', 'MAC', 'SUBNET SCOPE'])
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        try:
+            rows = recent_changes()
+        except Exception as error:
+            QMessageBox.warning(self, 'History unavailable', str(error))
+            return
+        table.setRowCount(len(rows))
+        for r, values in enumerate(rows):
+            for c, value in enumerate(values):
+                table.setItem(r, c, QTableWidgetItem(value))
+        table.resizeColumnsToContents()
+        layout.addWidget(table)
+        dialog.exec()
 
     @Slot(int, int)
     def device_details(self, row, column):

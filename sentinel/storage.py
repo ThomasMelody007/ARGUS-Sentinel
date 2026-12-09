@@ -41,3 +41,24 @@ def read_history(ip: str, mac: str, path: Path | None = None):
         return None
     with sqlite3.connect(db) as connection:
         return connection.execute("SELECT first_seen, last_seen FROM devices WHERE ip = ? AND mac = ?", (ip, mac)).fetchone()
+
+
+def _events(connection):
+    connection.execute("CREATE TABLE IF NOT EXISTS cache_events (id INTEGER PRIMARY KEY, observed TEXT, event TEXT, ip TEXT, mac TEXT, scope TEXT)")
+
+def record_changes(appeared, absent, scope, path=None):
+    db = path or database_path()
+    db.parent.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(timezone.utc).isoformat()
+    with sqlite3.connect(db) as connection:
+        _events(connection)
+        connection.executemany("INSERT INTO cache_events (observed,event,ip,mac,scope) VALUES (?,?,?,?,?)", [(now, event, ip, mac, scope) for event, pairs in [('Appeared', appeared), ('Absent', absent)] for ip, mac in sorted(pairs)])
+        connection.execute("DELETE FROM cache_events WHERE id NOT IN (SELECT id FROM cache_events ORDER BY id DESC LIMIT 10000)")
+
+def recent_changes(path=None):
+    db = path or database_path()
+    if not db.exists():
+        return []
+    with sqlite3.connect(db) as connection:
+        _events(connection)
+        return connection.execute("SELECT observed,event,ip,mac,scope FROM cache_events ORDER BY id DESC LIMIT 500").fetchall()
