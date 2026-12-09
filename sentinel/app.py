@@ -244,10 +244,13 @@ class MainWindow(QMainWindow):
         self.setStyleSheet("""
             QMainWindow, QWidget { background: #0d141f; color: #e5edf7; font: 11pt 'Segoe UI'; }
             QWidget#sidebar { background: #101d2b; }
+            QLabel { background-color: transparent; }
+            QListWidget { outline: none; }
             QLabel#brand { font-size: 15pt; font-weight: 700; padding: 12px; }
-            QListWidget { background: #121e2b; border: 0; }
+            QListWidget { background: #121e2b; border: 0; outline: none; }
             QListWidget::item { padding: 12px; }
             QListWidget::item:selected { background: #356fa5; }
+            QListWidget::item:focus { outline: none; }
             QFrame#metric { background: #19293a; border: 1px solid #273b50; border-radius: 8px; }
             QLabel#metricValue { font-size: 26pt; font-weight: 700; }
             QLabel#heading { font-size: 23pt; font-weight: 700; color: #e7f1ff; }
