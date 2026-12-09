@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.6 — Vendor download fallback
+- Use Wireshark public manufacturer registry when IEEE downloads fail.
+- Validate fallback size and minimum entry count before merging into existing offline database.
+- Preserve existing data if both sources fail.
+
 ## v0.2.5 — Automatic vendor database setup
 - Download IEEE registries during installation when no local database exists.
 - Add background vendor update button with partial failure reporting.
