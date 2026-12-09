@@ -4,11 +4,12 @@ from __future__ import annotations
 import sys
 from datetime import datetime
 
+from PySide6.QtGui import QColor
 from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings, QTimer
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog, QSystemTrayIcon, QStyle, QStackedWidget, QListWidget, QFrame,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog, QSystemTrayIcon, QStyle, QStackedWidget, QListWidget, QFrame, QScrollArea, QGridLayout,
 )
 
 from . import __version__
@@ -517,40 +518,99 @@ class MainWindow(QMainWindow):
         values = [self.table.item(row, c).text() for c in range(self.table.columnCount())]
         dialog = QDialog(self)
         dialog.setWindowTitle('Device intelligence — ' + values[0])
-        dialog.resize(850, 620)
+        dialog.resize(760, 740)
         layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
         heading = QLabel(values[6] or values[7] or values[0])
+        heading.setTextFormat(Qt.TextFormat.PlainText)
         heading.setObjectName('heading')
         layout.addWidget(heading)
-        layout.addWidget(QLabel('Cached observation • identity and connectivity are not verified'))
-        details = QTableWidget(len(values), 2)
-        details.setHorizontalHeaderLabels(['FIELD', 'VALUE'])
-        details.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        for c, value in enumerate(values):
-            details.setItem(c, 0, QTableWidgetItem(self.table.horizontalHeaderItem(c).text()))
-            details.setItem(c, 1, QTableWidgetItem(value))
-        details.horizontalHeader().setStretchLastSection(True)
-        details.verticalHeader().hide()
-        layout.addWidget(details, 2)
+        subtitle = QLabel('Device intelligence — ' + values[0])
+        subtitle.setObjectName('subtitle')
+        layout.addWidget(subtitle)
+        def divider(target):
+            line = QFrame()
+            line.setFixedHeight(1)
+            line.setStyleSheet('background: #273b50; border: none;')
+            target.addWidget(line)
+        divider(layout)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        content = QVBoxLayout(body)
+        content.setContentsMargins(0, 0, 8, 0)
+        content.setSpacing(10)
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
         try:
             history = read_history(values[0], values[1])
             observations, events = device_history(values[1])
         except Exception as error:
             history, observations, events = None, [], []
-            layout.addWidget(QLabel('History unavailable: ' + str(error)))
-        if history:
-            layout.addWidget(QLabel('First cached observation (UTC): ' + history[0]))
-            layout.addWidget(QLabel('Last cached observation (UTC): ' + history[1]))
-        layout.addWidget(QLabel('Previously observed IP addresses for this MAC (up to 100): ' + ', '.join(r[0] for r in observations)))
-        layout.addWidget(QLabel('Recent activity for this MAC — UTC (up to 100 events)'))
+            content.addWidget(QLabel('History unavailable: ' + str(error)))
+        def timestamp(value):
+            try:
+                return datetime.fromisoformat(value).strftime('%d %b %Y · %H:%M:%S UTC')
+            except (ValueError, TypeError):
+                return value or 'Not recorded'
+        fields = QGridLayout()
+        fields.setHorizontalSpacing(24)
+        fields.setVerticalSpacing(11)
+        fields.setColumnStretch(1, 1)
+        pairs = [('IP address', values[0]), ('MAC address', values[1]),
+                 ('Manufacturer', values[7]), ('Custom name', values[6]),
+                 ('Subnet', values[4]), ('Trust classification', values[9]),
+                 ('First observed', timestamp(history[0]) if history else 'Not recorded'),
+                 ('Last observed', timestamp(history[1]) if history else 'Not recorded'),
+                 ('Discovery source', values[2]), ('MAC type', values[3]),
+                 ('Identity hint', values[5]), ('Category', values[8])]
+        for index, (key, value) in enumerate(pairs):
+            label = QLabel(key)
+            label.setObjectName('subtitle')
+            field = QLabel(value or '—')
+            field.setTextFormat(Qt.TextFormat.PlainText)
+            field.setWordWrap(True)
+            field.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            field.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if key == 'Trust classification':
+                color = {'Trusted':'#65ce91', 'Review':'#e8ac72'}.get(value, '#90a8c1')
+                field.setStyleSheet('background: transparent; font-weight: 600; color: ' + color)
+            fields.addWidget(label, index, 0)
+            fields.addWidget(field, index, 1)
+        content.addLayout(fields)
+        divider(content)
+        ips = QLabel('Previously observed IPs: ' + (', '.join(r[0] for r in observations) or 'None recorded'))
+        ips.setWordWrap(True)
+        ips.setTextFormat(Qt.TextFormat.PlainText)
+        content.addWidget(ips)
+        section = QLabel('Device activity history')
+        section.setStyleSheet('background: transparent; font-size: 14pt; font-weight: 600;')
+        content.addWidget(section)
         activity = QTableWidget(len(events), 4)
-        activity.setHorizontalHeaderLabels(['UTC TIME', 'EVENT', 'IP', 'SUBNET'])
+        activity.setHorizontalHeaderLabels(['TIME (UTC)', 'EVENT', 'IP', 'SUBNET'])
         activity.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        activity.verticalHeader().hide()
+        activity.setShowGrid(False)
+        activity.setAlternatingRowColors(True)
+        activity.setMinimumHeight(180)
         for r, event in enumerate(events):
             for c, value in enumerate(event):
-                activity.setItem(r, c, QTableWidgetItem(value))
+                item = QTableWidgetItem(timestamp(value) if c == 0 else value)
+                if c == 1:
+                    item.setForeground(QColor('#65ce91' if value == 'Appeared' else '#e8ac72'))
+                activity.setItem(r, c, item)
         activity.resizeColumnsToContents()
-        layout.addWidget(activity, 1)
+        activity.horizontalHeader().setStretchLastSection(True)
+        content.addWidget(activity)
+        if not events:
+            content.addWidget(QLabel('No activity events recorded for this MAC yet.'))
+        note = QLabel('Cached observations only — identity and connectivity are not verified.')
+        note.setObjectName('subtitle')
+        note.setWordWrap(True)
+        content.addWidget(note)
+        content.addStretch()
         controls = QHBoxLayout()
         name = QLineEdit(values[6])
         name.setPlaceholderText('Local custom name')

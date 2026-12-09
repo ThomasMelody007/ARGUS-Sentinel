@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.4 — Device intelligence styling
+- Replace boxed detail table with aligned, selectable text fields.
+- Larger device heading, readable UTC timestamps, trust and event colours.
+- Scrollable details and separated activity history; preserve existing name editing and map access.
+
 ## v0.4.3 — Device intelligence
 - Dedicated device detail dialog with observation timestamps, historical IPs and per-MAC activity.
 - Inspect selected devices from either map layout; preserve custom name editing.
