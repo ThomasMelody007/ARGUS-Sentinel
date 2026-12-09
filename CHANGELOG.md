@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.2 — Protocol analysis
+- Optional authorised interface capture with Scapy, non-promiscuous mode and bounded metadata history.
+- Protocol counts, percentages, addresses, ports and packet lengths.
+- Windows requires separately installed Npcap; no payload retention.
+
 ## v0.5.1 — Advanced traffic statistics
 - Session byte and packet totals, time-weighted average rates and peak sampled rates.
 - Export latest 3,600 interval samples to CSV.

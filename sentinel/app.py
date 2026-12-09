@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .observation_map import ObservationMap
 from .traffic import TrafficPage
+from .protocol import ProtocolPage
 from .scanner import Device, discover
 from .storage import save_devices, read_history, record_changes, recent_changes, device_history
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
@@ -162,7 +163,7 @@ class MainWindow(QMainWindow):
         brand.setObjectName("brand")
         nav.addWidget(brand)
         self.navigation = QListWidget()
-        self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings", "Traffic intelligence"])
+        self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings", "Traffic intelligence", "Protocol analysis"])
         nav.addWidget(self.navigation, 1)
         nav.addWidget(QLabel("SENTINEL  /  v" + __version__))
         outer.addWidget(sidebar)
@@ -255,6 +256,8 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(settings)
         self.traffic_page = TrafficPage()
         self.pages.addWidget(self.traffic_page)
+        self.protocol_page = ProtocolPage()
+        self.pages.addWidget(self.protocol_page)
         # Shared controls remain available regardless of the selected page.
         content = QWidget()
         content_layout = QVBoxLayout(content)
@@ -668,6 +671,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def closeEvent(self, event) -> None:
+        self.protocol_page.stop()
         self.timer.stop()
         self.tray.hide()
         if self.thread is not None:
