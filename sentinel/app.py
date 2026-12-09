@@ -8,12 +8,13 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox,
+    QMessageBox, QLineEdit,
 )
 
 from . import __version__
 from .scanner import Device, discover
 from .storage import save_devices
+from .network import interfaces, mac_type
 
 
 class ScannerWorker(QObject):
@@ -57,9 +58,16 @@ class MainWindow(QMainWindow):
         toolbar.addStretch()
         toolbar.addWidget(self.scan_button)
         layout.addLayout(toolbar)
+        self.network_label = QLabel(interfaces())
+        self.network_label.setWordWrap(True)
+        layout.addWidget(self.network_label)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText('Filter by IP, MAC or address type…')
+        self.search.textChanged.connect(self.filter_rows)
+        layout.addWidget(self.search)
 
-        self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE"])
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
@@ -102,14 +110,25 @@ class MainWindow(QMainWindow):
     def scan_done(self, devices: list[Device]) -> None:
         if self.closing:
             return
+        self.table.setSortingEnabled(False)
         self.table.setRowCount(len(devices))
         for row, device in enumerate(devices):
-            for column, value in enumerate((device.ip, device.mac, device.source)):
+            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac))):
                 item = QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table.setItem(row, column, item)
+        self.table.setSortingEnabled(True)
+        self.filter_rows(self.search.text())
+        self.network_label.setText(interfaces())
         self.summary.setText(f"{len(devices)} cached devices")
         self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
+
+    @Slot(str)
+    def filter_rows(self, query: str) -> None:
+        query = query.casefold().strip()
+        for row in range(self.table.rowCount()):
+            values = [self.table.item(row, col) for col in range(self.table.columnCount())]
+            self.table.setRowHidden(row, not any(query in item.text().casefold() for item in values if item is not None))
 
     @Slot(str)
     def scan_failed(self, message: str) -> None:

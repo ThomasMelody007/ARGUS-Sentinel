@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.0 — Local discovery improvements
+- Display local IPv4 interfaces and subnets.
+- Add searchable, sortable device table and MAC address type classification.
+- Keep discovery read-only; active scanning and vendor/hostname identification remain pending.
+
 ## v0.1.1 — Stability
 - Report ARP command failures instead of displaying misleading empty results.
 - Defer window closure until background discovery finishes.
