@@ -72,3 +72,6 @@ Enable desktop alerts explicitly and start monitoring. Newly appearing untrusted
 
 ## Workspace
 The sidebar separates dashboard, inventory, activity, network overview and settings. Shared refresh and monitoring controls remain visible. Network groups represent cached observations, not physical links. Interactive topology is planned.
+
+## Observation map
+Open Network overview to inspect cached device nodes grouped by local IPv4 subnet membership. Click nodes for details, drag to pan, use Ctrl+wheel or zoom buttons, and Fit map to reset framing. Colours indicate manual trust labels. No physical links or connectivity are inferred.

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
+from .observation_map import ObservationMap
 from .scanner import Device, discover
 from .storage import save_devices, read_history, record_changes, recent_changes
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
@@ -212,7 +213,22 @@ class MainWindow(QMainWindow):
         net.addWidget(self.network_label)
         net.addWidget(QLabel("Observed subnet groups — not physical topology"))
         self.network_groups = QListWidget()
-        net.addWidget(self.network_groups, 1)
+        net.addWidget(self.network_groups)
+        self.network_groups.setMaximumHeight(85)
+        map_controls = QHBoxLayout()
+        self.observation_map = ObservationMap()
+        self.observation_map.on_device = self.map_device_selected
+        for label, action in [('Zoom in', lambda: self.observation_map.zoom(1.2)), ('Zoom out', lambda: self.observation_map.zoom(1/1.2)), ('Fit map', self.observation_map.fit_map)]:
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            map_controls.addWidget(button)
+        map_controls.addStretch()
+        net.addLayout(map_controls)
+        net.addWidget(QLabel('Green: Trusted  |  Amber: Review  |  Blue-grey: Unknown  •  Drag to pan; Ctrl+wheel to zoom'))
+        net.addWidget(self.observation_map, 1)
+        self.map_details = QLabel('Select a device node to inspect its details.')
+        self.map_details.setWordWrap(True)
+        net.addWidget(self.map_details)
         self.pages.addWidget(network)
         settings = QWidget()
         settings_layout = QVBoxLayout(settings)
@@ -275,12 +291,16 @@ class MainWindow(QMainWindow):
                 self.activity_table.setItem(row, col, QTableWidgetItem(value))
         self.activity_table.resizeColumnsToContents()
 
+    def map_device_selected(self, row):
+        self.map_details.setText(' | '.join([row[0], row[1], row[6] or 'Unnamed', row[7], row[9]]))
+
     def refresh_metrics(self):
         rows = self.table.rowCount()
         current = sum(self.table.item(r, 4).text() != "Outside current subnets" for r in range(rows))
         trusted = sum(self.table.item(r, 9).text() == "Trusted" for r in range(rows))
         for label, value in zip(self.metrics, (rows, current, rows-current, trusted)):
             label.setText(str(value))
+        self.observation_map.update_devices([tuple(self.table.item(r,c).text() for c in range(self.table.columnCount())) for r in range(rows)], local_interfaces())
         self.network_groups.clear()
         groups = {}
         for r in range(rows):

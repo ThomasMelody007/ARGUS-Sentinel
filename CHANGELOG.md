@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1 — Interactive observation map
+- Clickable device nodes grouped by actual local IPv4 subnet membership.
+- Trust colours, device details, pan and zoom controls.
+- Preserve original workspace and transparent label fix; no inferred physical topology.
+
 ## v0.4.0 — Workspace redesign
 - Five-page sidebar workspace and shared monitoring controls.
 - Dashboard counters, compact inventory and embedded activity history.
