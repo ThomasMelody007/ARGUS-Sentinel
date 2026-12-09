@@ -34,7 +34,7 @@ def parse_arp(text: str) -> list[Device]:
                 continue
         except ValueError:
             continue
-        if mac.lower() == "ff-ff-ff-ff-ff-ff":
+        if mac.lower().replace("-", ":") in {"ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"}:
             continue
         devices[ip] = Device(ip=ip, mac=mac.lower().replace("-", ":"))
     return sorted(devices.values(), key=lambda item: ipaddress.ip_address(item.ip))
@@ -42,12 +42,14 @@ def parse_arp(text: str) -> list[Device]:
 
 def discover() -> list[Device]:
     if platform.system() != "Windows":
-        return []
+        raise RuntimeError("ARP discovery requires Windows.")
     try:
         completed = subprocess.run(
             ["arp", "-a"], capture_output=True, text=True, timeout=10,
             check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return []
-    return parse_arp(completed.stdout) if completed.returncode == 0 else []
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise RuntimeError(f"Unable to read ARP cache: {error}") from error
+    if completed.returncode != 0:
+        raise RuntimeError(f"ARP command failed (exit {completed.returncode}).")
+    return parse_arp(completed.stdout)
