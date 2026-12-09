@@ -1,1 +1,50 @@
-# ARGUS-Sentinel
+# ARGUS Sentinel
+
+**Intelligence through observation.**
+
+ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop application developed by **ARGUS Intelligence**.
+
+> **Status: v0.1.0 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
+
+## Features available now
+- Dark-themed native Windows dashboard (PySide6)
+- Read-only local Windows ARP cache listing with IP and MAC addresses
+- Local SQLite device history (first/last observation)
+- Background worker to keep the interface responsive
+- Automated scanner parser tests and Windows CI checks
+
+## Run on Windows
+
+Install Python 3.12+, then:
+
+```powershell
+git clone https://github.com/ThomasMelody007/ARGUS-Sentinel.git
+cd ARGUS-Sentinel
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python run.py
+```
+
+Use **Refresh devices** to read Windows' currently cached network neighbours. Results can be incomplete or stale; an ARP-cache entry is not proof a device is currently online.
+
+## Project direction
+
+Inspired by the capabilities of [NetAlertX](https://github.com/netalertx/NetAlertX), [WatchYourLAN](https://github.com/aceberg/WatchYourLAN) and [ntopng](https://github.com/ntop/ntopng).
+
+Planned functionality includes network topology, device history and alerts, optional Nmap-based discovery, opt-in packet capture, traffic intelligence and an explainable AI assistant. See [roadmap](docs/ROADMAP.md).
+
+**Attribution:** The prototype is original code. No third-party code from those repositories has been copied. Third-party integrations and redistributions will require licence review and appropriate notices.
+
+## Privacy and safety
+
+Only inspect networks you own or are explicitly authorised to assess. The initial version uses a read-only local operating-system cache, does not probe remote devices and stores observations locally. No telemetry or cloud service is included.
+
+## Development
+
+```powershell
+py -m pip install pytest
+py -m pytest -q
+```
+
+© 2026 ARGUS Intelligence. All rights reserved for original code unless a licence is added. Dependencies retain their own licences.
