@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.2 — Spider map view
+- Toggle between original grid and radial subnet grouping.
+- Preserve device selection, trust colours, monitoring and zoom controls.
+- Radial lines indicate grouping only, not physical connectivity.
+
 ## v0.4.1 — Interactive observation map
 - Clickable device nodes grouped by actual local IPv4 subnet membership.
 - Trust colours, device details, pan and zoom controls.
