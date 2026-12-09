@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.3 — Device profiles
+- Double-click a cached device to inspect its details and assign a persistent local custom name.
+- Custom names are searchable and keyed by MAC address; randomized addresses may change.
+- Vendor lookup, hostname resolution and active scanning remain pending.
+
 ## v0.2.2 — Inventory usability
 - Add adjustable column widths and full-text tooltips.
 - Add current-subnet-only filtering and separate cached-device counts.

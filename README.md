@@ -4,9 +4,10 @@
 
 ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop application developed by **ARGUS Intelligence**.
 
-> **Status: v0.2.2 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
+> **Status: v0.2.3 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
 
 ## Features available now
+- Double-click device details and persistent local custom names (keyed by MAC address)
 - Adjustable table columns, full-text tooltips, current-subnet filter and separate cached-device counts
 - Numerical IP sorting, current-subnet labels, conservative MAC identity hints and refresh activity indicator
 - Local IPv4 interface and subnet inventory

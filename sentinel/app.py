@@ -4,11 +4,11 @@ from __future__ import annotations
 import sys
 from datetime import datetime
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog,
 )
 
 from . import __version__
@@ -44,6 +44,7 @@ class MainWindow(QMainWindow):
         self.thread: QThread | None = None
         self.worker: ScannerWorker | None = None
         self.closing = False
+        self.settings = QSettings('ARGUS Intelligence', 'Sentinel')
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -74,13 +75,14 @@ class MainWindow(QMainWindow):
         self.current_only.toggled.connect(lambda _: self.filter_rows(self.search.text()))
         layout.addWidget(self.current_only)
 
-        self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT"])
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT", "CUSTOM NAME"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        for col, width in enumerate((150, 180, 180, 190, 210, 300)):
+        for col, width in enumerate((150, 180, 180, 190, 210, 300, 180)):
             self.table.setColumnWidth(col, width)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.cellDoubleClicked.connect(self.device_details)
         layout.addWidget(self.table)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -129,7 +131,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(len(devices))
         entries = local_interfaces()
         for row, device in enumerate(devices):
-            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac))):
+            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str))):
                 item = IPItem(value) if column == 0 else QTableWidgetItem(value)
                 item.setToolTip(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -140,6 +142,21 @@ class MainWindow(QMainWindow):
         current = sum(subnet_status(d.ip, entries) != "Outside current subnets" for d in devices)
         self.summary.setText(f"{len(devices)} cached | {current} current subnet | {len(devices)-current} outside")
         self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
+
+    @Slot(int, int)
+    def device_details(self, row, column):
+        values = [self.table.item(row, c).text() for c in range(self.table.columnCount())]
+        details = '\n'.join(self.table.horizontalHeaderItem(c).text() + ': ' + value for c, value in enumerate(values))
+        name, accepted = QInputDialog.getText(self, 'Device details / custom name', details + '\n\nLocal custom name:', text=values[6])
+        if accepted:
+            self.settings.setValue('names/' + values[1], name.strip())
+            self.table.setSortingEnabled(False)
+            for r in range(self.table.rowCount()):
+                if self.table.item(r, 1).text() == values[1]:
+                    self.table.item(r, 6).setText(name.strip())
+                    self.table.item(r, 6).setToolTip(name.strip())
+            self.table.setSortingEnabled(True)
+            self.filter_rows(self.search.text())
 
     @Slot(str)
     def filter_rows(self, query: str) -> None:
