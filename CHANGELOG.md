@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.2 — Optional desktop alerts
+- Opt-in Windows tray alerts for newly observed untrusted MAC addresses during monitoring.
+- Aggregate alerts per refresh and suppress repeat MAC alerts within the monitoring session and subnet scope.
+- Save refresh interval locally; monitoring and alerts remain disabled on startup.
+- Display alert status in the app even when desktop messages are unavailable.
+
 ## v0.3.1 — Trust labels and activity history
 - Manual persistent MAC trust labels: Unknown, Trusted, Review.
 - Local cache change history with subnet scope and UTC timestamps.

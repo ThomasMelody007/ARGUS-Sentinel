@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings, QTimer
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog, QSystemTrayIcon, QStyle,
 )
 
 from . import __version__
@@ -63,6 +63,9 @@ class MainWindow(QMainWindow):
         self.vendors = VendorRegistry()
         self.previous = None
         self.previous_scope = None
+        self.alerted = set()
+        self.tray = QSystemTrayIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon), self)
+        self.tray.setToolTip('ARGUS Sentinel')
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.start_scan)
 
@@ -95,9 +98,9 @@ class MainWindow(QMainWindow):
         self.monitor_button.clicked.connect(self.toggle_monitor)
         self.interval = QSpinBox()
         self.interval.setRange(5, 300)
-        self.interval.setValue(30)
+        self.interval.setValue(self.settings.value('monitor/interval', 30, type=int))
         self.interval.setSuffix(' s')
-        self.interval.valueChanged.connect(lambda value: self.timer.setInterval(value * 1000))
+        self.interval.valueChanged.connect(self.change_interval)
         self.events = QLabel('Monitoring stopped')
         monitor.addWidget(self.monitor_button)
         monitor.addWidget(self.interval)
@@ -109,6 +112,12 @@ class MainWindow(QMainWindow):
         trust_button.clicked.connect(self.set_trust)
         monitor.addWidget(trust_button)
         layout.addLayout(monitor)
+        self.alerts = QCheckBox('Desktop alerts for new untrusted cache entries')
+        self.alerts.setChecked(False)
+        self.alerts.toggled.connect(self.toggle_alerts)
+        layout.addWidget(self.alerts)
+        self.alert_status = QLabel('Desktop alerts disabled')
+        layout.addWidget(self.alert_status)
         self.network_label = QLabel(interfaces())
         self.network_label.setWordWrap(True)
         layout.addWidget(self.network_label)
@@ -151,6 +160,20 @@ class MainWindow(QMainWindow):
         """)
         self.table.setAlternatingRowColors(True)
 
+    def change_interval(self, value):
+        self.timer.setInterval(value * 1000)
+        self.settings.setValue('monitor/interval', value)
+
+    def toggle_alerts(self, enabled):
+        if enabled and QSystemTrayIcon.isSystemTrayAvailable() and QSystemTrayIcon.supportsMessages():
+            self.tray.show()
+            self.alert_status.setText('Desktop alerts enabled; delivery depends on Windows settings')
+        elif enabled:
+            self.alert_status.setText('Desktop alerts unavailable; cache changes still shown in app')
+        else:
+            self.tray.hide()
+            self.alert_status.setText('Desktop alerts disabled')
+
     def toggle_monitor(self):
         if self.timer.isActive():
             self.timer.stop()
@@ -158,6 +181,7 @@ class MainWindow(QMainWindow):
             self.events.setText('Monitoring stopped')
         else:
             self.previous = None
+            self.alerted.clear()
             self.timer.start(self.interval.value() * 1000)
             self.monitor_button.setText('Stop monitoring')
             self.events.setText('Monitoring cached observations')
@@ -199,8 +223,16 @@ class MainWindow(QMainWindow):
                     record_changes(current_keys - self.previous, self.previous - current_keys, '|'.join(scope))
                 except Exception as error:
                     self.status.setText(str(error))
+                candidates = {mac for ip, mac in current_keys - self.previous if self.settings.value('trust/' + mac, 'Unknown', type=str) != 'Trusted'} - self.alerted
+                if self.alerts.isChecked() and candidates:
+                    self.alerted.update(candidates)
+                    message = f'{len(candidates)} untrusted MAC address(es) newly observed in cache. Review device inventory.'
+                    self.alert_status.setText(message)
+                    if self.tray.isVisible():
+                        self.tray.showMessage('ARGUS Sentinel', message, QSystemTrayIcon.MessageIcon.Information, 5000)
                 self.events.setText(f'Cache changes: {len(current_keys - self.previous)} appeared | {len(self.previous - current_keys)} absent')
             else:
+                self.alerted.clear()
                 self.events.setText(f'Baseline: {len(current_keys)} cached observations')
             self.previous = current_keys
             self.previous_scope = scope
@@ -354,6 +386,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self.timer.stop()
+        self.tray.hide()
         if self.thread is not None:
             self.closing = True
             self.status.setText("Waiting for discovery to finish before closing…")

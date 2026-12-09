@@ -66,3 +66,6 @@ Click Start monitoring on a network you are authorised to monitor. Choose a 5–
 
 ## Trust and activity
 Select a device and click Set device trust to assign a local MAC label. Labels are not authentication and can carry across networks. Activity history displays up to 500 recent cache changes; the local database retains up to 10,000 events. Changes are recorded only during monitoring, with a new baseline when subnet scope changes. Identical subnets on different networks cannot be distinguished reliably.
+
+## Desktop alerts
+Enable desktop alerts explicitly and start monitoring. Newly appearing untrusted MAC addresses are grouped into one alert per refresh, with repeat MAC alerts suppressed until monitoring restarts or subnet scope changes. Initial baselines do not generate alerts. Windows notification settings may suppress delivery. These are cache observations, not intrusion detections. Refresh interval is saved locally.
