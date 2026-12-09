@@ -4,7 +4,7 @@
 
 ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop application developed by **ARGUS Intelligence**.
 
-> **Status: v0.1.0 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
+> **Status: v0.1.1 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
 
 ## Features available now
 - Dark-themed native Windows dashboard (PySide6)
@@ -15,15 +15,14 @@ ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop app
 
 ## Run on Windows
 
-Install Python 3.12+, then:
+Install Python 3.12+, download and extract the [ZIP](https://github.com/ThomasMelody007/ARGUS-Sentinel/archive/refs/heads/main.zip), then double-click `install.bat` followed by `run.bat`. Alternatively, use PowerShell:
 
 ```powershell
 git clone https://github.com/ThomasMelody007/ARGUS-Sentinel.git
 cd ARGUS-Sentinel
 py -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python run.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe run.py
 ```
 
 Use **Refresh devices** to read Windows' currently cached network neighbours. Results can be incomplete or stale; an ARP-cache entry is not proof a device is currently online.
