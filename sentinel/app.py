@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings, QTimer
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog, QSystemTrayIcon, QStyle,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox, QDialog, QSystemTrayIcon, QStyle, QStackedWidget, QListWidget, QFrame,
 )
 
 from . import __version__
@@ -147,9 +147,109 @@ class MainWindow(QMainWindow):
         self.status = QLabel("Windows ARP cache discovery • Does not probe or monitor traffic")
         self.status.setObjectName("subtitle")
         layout.addWidget(self.status)
-        self.setCentralWidget(root)
+        shell = QWidget()
+        outer = QHBoxLayout(shell)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        sidebar = QWidget()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(190)
+        nav = QVBoxLayout(sidebar)
+        brand = QLabel("ARGUS\nINTELLIGENCE")
+        brand.setObjectName("brand")
+        nav.addWidget(brand)
+        self.navigation = QListWidget()
+        self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings"])
+        nav.addWidget(self.navigation, 1)
+        nav.addWidget(QLabel("SENTINEL  /  v" + __version__))
+        outer.addWidget(sidebar)
+        self.pages = QStackedWidget()
+        outer.addWidget(self.pages, 1)
+        dashboard = QWidget()
+        dash = QVBoxLayout(dashboard)
+        dash.addWidget(heading)
+        dash.addWidget(subtitle)
+        cards = QHBoxLayout()
+        self.metrics = []
+        for label in ("Cached entries", "Current subnet", "Outside subnet", "Trusted entries"):
+            frame = QFrame()
+            frame.setObjectName("metric")
+            card = QVBoxLayout(frame)
+            card.addWidget(QLabel(label))
+            value = QLabel("—")
+            value.setObjectName("metricValue")
+            card.addWidget(value)
+            self.metrics.append(value)
+            cards.addWidget(frame)
+        dash.addLayout(cards)
+        dash.addWidget(self.summary)
+        dash.addWidget(self.events)
+        dash.addWidget(self.alert_status)
+        dash.addStretch()
+        self.pages.addWidget(dashboard)
+        inventory = QWidget()
+        inv = QVBoxLayout(inventory)
+        inv.addWidget(QLabel("DEVICE INVENTORY"))
+        inv.addWidget(self.search)
+        inv.addWidget(self.current_only)
+        inv.addWidget(trust_button)
+        inv.addWidget(self.table, 1)
+        self.table.setColumnHidden(5, True)
+        self.table.setColumnHidden(8, True)
+        self.pages.addWidget(inventory)
+        activity = QWidget()
+        act = QVBoxLayout(activity)
+        act.addWidget(QLabel("ACTIVITY CENTRE  •  Latest 500 cached events (UTC)"))
+        self.activity_table = QTableWidget(0, 5)
+        self.activity_table.setHorizontalHeaderLabels(["UTC TIME", "EVENT", "IP", "MAC", "SUBNET"])
+        self.activity_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        act.addWidget(history_button)
+        act.addWidget(self.activity_table, 1)
+        self.pages.addWidget(activity)
+        network = QWidget()
+        net = QVBoxLayout(network)
+        net.addWidget(QLabel("NETWORK OVERVIEW"))
+        net.addWidget(self.network_label)
+        net.addWidget(QLabel("Observed subnet groups — not physical topology"))
+        self.network_groups = QListWidget()
+        net.addWidget(self.network_groups, 1)
+        self.pages.addWidget(network)
+        settings = QWidget()
+        settings_layout = QVBoxLayout(settings)
+        settings_layout.addWidget(QLabel("SETTINGS"))
+        settings_layout.addWidget(self.vendor_button)
+        settings_layout.addWidget(self.update_button)
+        settings_layout.addWidget(self.alerts)
+        settings_layout.addStretch()
+        self.pages.addWidget(settings)
+        # Shared controls remain available regardless of the selected page.
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        controls = QHBoxLayout()
+        controls.addWidget(self.scan_button)
+        controls.addWidget(self.monitor_button)
+        controls.addWidget(self.interval)
+        controls.addStretch()
+        content_layout.addLayout(controls)
+        content_layout.addWidget(self.pages, 1)
+        content_layout.addWidget(self.progress)
+        content_layout.addWidget(self.status)
+        outer.removeWidget(self.pages)
+        outer.addWidget(content, 1)
+        self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.navigation.currentRowChanged.connect(lambda index: self.refresh_activity() if index == 2 else None)
+        self.navigation.setCurrentRow(0)
+        self.setCentralWidget(shell)
+        root.deleteLater()
         self.setStyleSheet("""
             QMainWindow, QWidget { background: #0d141f; color: #e5edf7; font: 11pt 'Segoe UI'; }
+            QWidget#sidebar { background: #101d2b; }
+            QLabel#brand { font-size: 15pt; font-weight: 700; padding: 12px; }
+            QListWidget { background: #121e2b; border: 0; }
+            QListWidget::item { padding: 12px; }
+            QListWidget::item:selected { background: #356fa5; }
+            QFrame#metric { background: #19293a; border: 1px solid #273b50; border-radius: 8px; }
+            QLabel#metricValue { font-size: 26pt; font-weight: 700; }
             QLabel#heading { font-size: 23pt; font-weight: 700; color: #e7f1ff; }
             QLabel#subtitle { color: #90a8c1; }
             QPushButton { background: #356fa5; border: 0; border-radius: 8px; padding: 11px 17px; font-weight: 600; }
@@ -159,6 +259,32 @@ class MainWindow(QMainWindow):
             QHeaderView::section { background: #23374c; color: #dceafb; padding: 9px; border: 0; }
         """)
         self.table.setAlternatingRowColors(True)
+
+    def refresh_activity(self):
+        try:
+            rows = recent_changes()
+        except Exception as error:
+            self.status.setText("Activity unavailable: " + str(error))
+            return
+        self.activity_table.setRowCount(len(rows))
+        for row, values in enumerate(rows):
+            for col, value in enumerate(values):
+                self.activity_table.setItem(row, col, QTableWidgetItem(value))
+        self.activity_table.resizeColumnsToContents()
+
+    def refresh_metrics(self):
+        rows = self.table.rowCount()
+        current = sum(self.table.item(r, 4).text() != "Outside current subnets" for r in range(rows))
+        trusted = sum(self.table.item(r, 9).text() == "Trusted" for r in range(rows))
+        for label, value in zip(self.metrics, (rows, current, rows-current, trusted)):
+            label.setText(str(value))
+        self.network_groups.clear()
+        groups = {}
+        for r in range(rows):
+            group = self.table.item(r, 4).text()
+            groups[group] = groups.get(group, 0) + 1
+        for group, count in sorted(groups.items()):
+            self.network_groups.addItem(f"{group} — {count} cached entries")
 
     def change_interval(self, value):
         self.timer.setInterval(value * 1000)
@@ -244,6 +370,9 @@ class MainWindow(QMainWindow):
                 self.table.setItem(row, column, item)
         self.table.setSortingEnabled(True)
         self.filter_rows(self.search.text())
+        self.refresh_metrics()
+        if self.pages.currentIndex() == 2:
+            self.refresh_activity()
         self.network_label.setText(interfaces())
         current = sum(subnet_status(d.ip, entries) != "Outside current subnets" for d in devices)
         self.summary.setText(f"{len(devices)} cached | {current} current subnet | {len(devices)-current} outside")
@@ -313,6 +442,7 @@ class MainWindow(QMainWindow):
                     self.table.item(r, 9).setToolTip(value)
             self.table.setSortingEnabled(True)
             self.filter_rows(self.search.text())
+            self.refresh_metrics()
 
     def show_history(self):
         dialog = QDialog(self)

@@ -69,3 +69,6 @@ Select a device and click Set device trust to assign a local MAC label. Labels a
 
 ## Desktop alerts
 Enable desktop alerts explicitly and start monitoring. Newly appearing untrusted MAC addresses are grouped into one alert per refresh, with repeat MAC alerts suppressed until monitoring restarts or subnet scope changes. Initial baselines do not generate alerts. Windows notification settings may suppress delivery. These are cache observations, not intrusion detections. Refresh interval is saved locally.
+
+## Workspace
+The sidebar separates dashboard, inventory, activity, network overview and settings. Shared refresh and monitoring controls remain visible. Network groups represent cached observations, not physical links. Interactive topology is planned.

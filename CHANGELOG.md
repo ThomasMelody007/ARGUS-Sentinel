@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.0 — Workspace redesign
+- Five-page sidebar workspace and shared monitoring controls.
+- Dashboard counters, compact inventory and embedded activity history.
+- Network observation groups and dedicated settings page.
+- Interactive topology remains planned.
+
 ## v0.3.2 — Optional desktop alerts
 - Opt-in Windows tray alerts for newly observed untrusted MAC addresses during monitoring.
 - Aggregate alerts per refresh and suppress repeat MAC alerts within the monitoring session and subnet scope.
