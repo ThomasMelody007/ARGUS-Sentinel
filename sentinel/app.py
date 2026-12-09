@@ -1,0 +1,128 @@
+"""ARGUS Sentinel Windows desktop dashboard."""
+from __future__ import annotations
+
+import sys
+from datetime import datetime
+
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
+from PySide6.QtWidgets import (
+    QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
+    QMessageBox,
+)
+
+from . import __version__
+from .scanner import Device, discover
+from .storage import save_devices
+
+
+class ScannerWorker(QObject):
+    finished = Signal(object)
+    failed = Signal(str)
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            devices = discover()
+            save_devices(devices)
+            self.finished.emit(devices)
+        except Exception as error:
+            self.failed.emit(str(error))
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle(f"ARGUS Sentinel | v{__version__}")
+        self.resize(1000, 650)
+        self.thread: QThread | None = None
+        self.worker: ScannerWorker | None = None
+
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
+        heading = QLabel("ARGUS SENTINEL")
+        heading.setObjectName("heading")
+        subtitle = QLabel("Intelligence through observation.  •  Local network discovery")
+        subtitle.setObjectName("subtitle")
+        layout.addWidget(heading)
+        layout.addWidget(subtitle)
+        toolbar = QHBoxLayout()
+        self.summary = QLabel("No scan performed")
+        self.scan_button = QPushButton("Refresh devices")
+        self.scan_button.clicked.connect(self.start_scan)
+        toolbar.addWidget(self.summary)
+        toolbar.addStretch()
+        toolbar.addWidget(self.scan_button)
+        layout.addLayout(toolbar)
+
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        layout.addWidget(self.table)
+        self.status = QLabel("Windows ARP cache discovery • Does not probe or monitor traffic")
+        self.status.setObjectName("subtitle")
+        layout.addWidget(self.status)
+        self.setCentralWidget(root)
+        self.setStyleSheet("""
+            QMainWindow, QWidget { background: #0d141f; color: #e5edf7; font: 11pt 'Segoe UI'; }
+            QLabel#heading { font-size: 23pt; font-weight: 700; color: #e7f1ff; }
+            QLabel#subtitle { color: #90a8c1; }
+            QPushButton { background: #356fa5; border: 0; border-radius: 8px; padding: 11px 17px; font-weight: 600; }
+            QPushButton:hover { background: #4487c1; }
+            QPushButton:disabled { background: #334458; color: #9cafc2; }
+            QTableWidget { background: #121e2b; alternate-background-color: #19293a; border: 1px solid #273b50; gridline-color: #273b50; }
+            QHeaderView::section { background: #23374c; color: #dceafb; padding: 9px; border: 0; }
+        """)
+        self.table.setAlternatingRowColors(True)
+
+    def start_scan(self) -> None:
+        if self.thread is not None:
+            return
+        self.scan_button.setEnabled(False)
+        self.status.setText("Reading local Windows ARP cache…")
+        self.thread = QThread(self)
+        self.worker = ScannerWorker()
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.finished.connect(self.scan_done)
+        self.worker.failed.connect(self.scan_failed)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.failed.connect(self.thread.quit)
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.finished.connect(self.thread_done)
+        self.thread.start()
+
+    @Slot(object)
+    def scan_done(self, devices: list[Device]) -> None:
+        self.table.setRowCount(len(devices))
+        for row, device in enumerate(devices):
+            for column, value in enumerate((device.ip, device.mac, device.source)):
+                item = QTableWidgetItem(value)
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                self.table.setItem(row, column, item)
+        self.summary.setText(f"{len(devices)} cached devices")
+        self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
+
+    @Slot(str)
+    def scan_failed(self, message: str) -> None:
+        QMessageBox.warning(self, "Discovery failed", message)
+        self.status.setText("Discovery failed — check permissions and retry")
+
+    @Slot()
+    def thread_done(self) -> None:
+        self.thread = None
+        self.worker = None
+        self.scan_button.setEnabled(True)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    window.start_scan()
+    return app.exec()
