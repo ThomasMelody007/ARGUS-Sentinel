@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0 — Live cache monitoring
+- Optional periodic local ARP cache refresh with adjustable interval and start/stop controls.
+- Display current-subnet cache appearance and absence counts relative to previous refresh.
+- Show persisted first and last cached observation timestamps in device details.
+- No active probing or online/offline inference.
+
 ## v0.2.6 — Vendor download fallback
 - Use Wireshark public manufacturer registry when IEEE downloads fail.
 - Validate fallback size and minimum entry count before merging into existing offline database.

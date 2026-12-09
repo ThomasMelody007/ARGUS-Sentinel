@@ -33,3 +33,11 @@ def save_devices(devices: list[Device], path: Path | None = None) -> None:
             VALUES (?, ?, ?, ?)
             ON CONFLICT(ip, mac) DO UPDATE SET last_seen = excluded.last_seen
         """, [(device.ip, device.mac, now, now) for device in devices])
+
+
+def read_history(ip: str, mac: str, path: Path | None = None):
+    db = path or database_path()
+    if not db.exists():
+        return None
+    with sqlite3.connect(db) as connection:
+        return connection.execute("SELECT first_seen, last_seen FROM devices WHERE ip = ? AND mac = ?", (ip, mac)).fetchone()

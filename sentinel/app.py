@@ -4,16 +4,16 @@ from __future__ import annotations
 import sys
 from datetime import datetime
 
-from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings
+from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings, QTimer
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog, QSpinBox,
 )
 
 from . import __version__
 from .scanner import Device, discover
-from .storage import save_devices
+from .storage import save_devices, read_history
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
 
 
@@ -61,6 +61,9 @@ class MainWindow(QMainWindow):
         self.closing = False
         self.settings = QSettings('ARGUS Intelligence', 'Sentinel')
         self.vendors = VendorRegistry()
+        self.previous = None
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.start_scan)
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -86,6 +89,19 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self.update_button)
         toolbar.addWidget(self.scan_button)
         layout.addLayout(toolbar)
+        monitor = QHBoxLayout()
+        self.monitor_button = QPushButton('Start monitoring')
+        self.monitor_button.clicked.connect(self.toggle_monitor)
+        self.interval = QSpinBox()
+        self.interval.setRange(5, 300)
+        self.interval.setValue(30)
+        self.interval.setSuffix(' s')
+        self.interval.valueChanged.connect(lambda value: self.timer.setInterval(value * 1000))
+        self.events = QLabel('Monitoring stopped')
+        monitor.addWidget(self.monitor_button)
+        monitor.addWidget(self.interval)
+        monitor.addWidget(self.events, 1)
+        layout.addLayout(monitor)
         self.network_label = QLabel(interfaces())
         self.network_label.setWordWrap(True)
         layout.addWidget(self.network_label)
@@ -128,6 +144,18 @@ class MainWindow(QMainWindow):
         """)
         self.table.setAlternatingRowColors(True)
 
+    def toggle_monitor(self):
+        if self.timer.isActive():
+            self.timer.stop()
+            self.monitor_button.setText('Start monitoring')
+            self.events.setText('Monitoring stopped')
+        else:
+            self.previous = None
+            self.timer.start(self.interval.value() * 1000)
+            self.monitor_button.setText('Stop monitoring')
+            self.events.setText('Monitoring cached observations')
+            self.start_scan()
+
     def start_scan(self) -> None:
         if self.thread is not None or self.closing:
             return
@@ -156,6 +184,13 @@ class MainWindow(QMainWindow):
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(devices))
         entries = local_interfaces()
+        if self.timer.isActive():
+            current_keys = {(d.ip, d.mac) for d in devices if subnet_status(d.ip, entries) != 'Outside current subnets'}
+            if self.previous is not None:
+                self.events.setText(f'Cache changes: {len(current_keys - self.previous)} appeared | {len(self.previous - current_keys)} absent')
+            else:
+                self.events.setText(f'Baseline: {len(current_keys)} cached observations')
+            self.previous = current_keys
         for row, device in enumerate(devices):
             for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str), self.vendors.lookup(device.mac), category_hint(device.mac, subnet_status(device.ip, entries)))):
                 item = IPItem(value) if column == 0 else QTableWidgetItem(value)
@@ -222,6 +257,9 @@ class MainWindow(QMainWindow):
     def device_details(self, row, column):
         values = [self.table.item(row, c).text() for c in range(self.table.columnCount())]
         details = '\n'.join(self.table.horizontalHeaderItem(c).text() + ': ' + value for c, value in enumerate(values))
+        history = read_history(values[0], values[1])
+        if history:
+            details += '\nFirst cached observation (UTC): ' + history[0] + '\nLast cached observation (UTC): ' + history[1]
         name, accepted = QInputDialog.getText(self, 'Device details / custom name', details + '\n\nLocal custom name:', text=values[6])
         if accepted:
             self.settings.setValue('names/' + values[1], name.strip())
@@ -246,7 +284,10 @@ class MainWindow(QMainWindow):
     def scan_failed(self, message: str) -> None:
         if self.closing:
             return
-        QMessageBox.warning(self, "Discovery failed", message)
+        if not self.timer.isActive():
+            QMessageBox.warning(self, "Discovery failed", message)
+        else:
+            self.events.setText('Refresh failed; previous baseline retained')
         self.status.setText("Discovery failed — check permissions and retry")
 
     @Slot()
@@ -261,6 +302,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def closeEvent(self, event) -> None:
+        self.timer.stop()
         if self.thread is not None:
             self.closing = True
             self.status.setText("Waiting for discovery to finish before closing…")

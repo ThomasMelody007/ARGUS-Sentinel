@@ -60,3 +60,6 @@ Download IEEE registry CSV files from https://standards-oui.ieee.org/oui/oui.csv
 Installation now automatically downloads IEEE registries if no local vendor database exists. Use Update vendor database to refresh all three registries. Downloads are optional for app operation; existing data is retained on failed downloads. Manual CSV import remains available. Only public registry files are requested; device addresses are not sent.
 
 Vendor updates fall back to the public Wireshark manufacturer registry (https://www.wireshark.org/download/automated/data/manuf.gz) if IEEE downloads fail. No device addresses are transmitted. A successful fallback is displayed as 3/3 coverage; it is not three separate IEEE downloads. Avoid repeated updates within a week.
+
+## Live cache monitoring
+Click Start monitoring on a network you are authorised to monitor. Choose a 5–300 second refresh interval. Changes refer only to cached IP/MAC pairs on current subnets, not actual connectivity. Stop monitoring to disable automatic refresh. Device details show stored UTC observation timestamps. Monitoring starts disabled.
