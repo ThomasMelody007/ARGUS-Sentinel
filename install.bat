@@ -1,0 +1,16 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  py -3 -m venv .venv
+  if errorlevel 1 goto fail
+)
+".venv\Scripts\python.exe" -m pip install -r requirements.txt
+if errorlevel 1 goto fail
+echo Installation complete. Double-click run.bat.
+pause
+exit /b 0
+:fail
+echo Installation failed. Check that Python 3.12 or newer is installed.
+pause
+exit /b 1
