@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1 — Device inventory refinement
+- Sort IP addresses numerically.
+- Distinguish current-subnet and outside-subnet cached addresses.
+- Add conservative MAC identity hints and refresh activity indicator.
+- Active scanning, hostname and full vendor lookup remain pending.
+
 ## v0.2.0 — Local discovery improvements
 - Display local IPv4 interfaces and subnets.
 - Add searchable, sortable device table and MAC address type classification.

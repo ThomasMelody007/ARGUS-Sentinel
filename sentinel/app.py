@@ -8,13 +8,18 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit,
+    QMessageBox, QLineEdit, QProgressBar,
 )
 
 from . import __version__
 from .scanner import Device, discover
 from .storage import save_devices
-from .network import interfaces, mac_type
+from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
+
+
+class IPItem(QTableWidgetItem):
+    def __lt__(self, other):
+        return ip_sort_key(self.text()) < ip_sort_key(other.text())
 
 
 class ScannerWorker(QObject):
@@ -35,7 +40,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"ARGUS Sentinel | v{__version__}")
-        self.resize(1000, 650)
+        self.resize(1250, 700)
         self.thread: QThread | None = None
         self.worker: ScannerWorker | None = None
         self.closing = False
@@ -62,16 +67,20 @@ class MainWindow(QMainWindow):
         self.network_label.setWordWrap(True)
         layout.addWidget(self.network_label)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('Filter by IP, MAC or address type…')
+        self.search.setPlaceholderText('Filter by IP, MAC, subnet or identity hint…')
         self.search.textChanged.connect(self.filter_rows)
         layout.addWidget(self.search)
 
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE"])
+        self.table = QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         layout.addWidget(self.table)
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.hide()
+        layout.addWidget(self.progress)
         self.status = QLabel("Windows ARP cache discovery • Does not probe or monitor traffic")
         self.status.setObjectName("subtitle")
         layout.addWidget(self.status)
@@ -92,6 +101,7 @@ class MainWindow(QMainWindow):
         if self.thread is not None or self.closing:
             return
         self.scan_button.setEnabled(False)
+        self.progress.show()
         self.status.setText("Reading local Windows ARP cache…")
         self.thread = QThread(self)
         self.worker = ScannerWorker()
@@ -112,9 +122,10 @@ class MainWindow(QMainWindow):
             return
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(devices))
+        entries = local_interfaces()
         for row, device in enumerate(devices):
-            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac))):
-                item = QTableWidgetItem(value)
+            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac))):
+                item = IPItem(value) if column == 0 else QTableWidgetItem(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table.setItem(row, column, item)
         self.table.setSortingEnabled(True)
@@ -142,6 +153,7 @@ class MainWindow(QMainWindow):
         self.thread = None
         self.worker = None
         self.scan_button.setEnabled(True)
+        self.progress.hide()
         if self.closing:
             self.close()
 
