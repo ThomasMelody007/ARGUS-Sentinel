@@ -153,12 +153,16 @@ class MainWindow(QMainWindow):
         outer.setSpacing(0)
         sidebar = QWidget()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(190)
+        sidebar.setFixedWidth(205)
         nav = QVBoxLayout(sidebar)
+        nav.setContentsMargins(12, 20, 12, 16)
+        nav.setSpacing(18)
         brand = QLabel("ARGUS\nINTELLIGENCE")
         brand.setObjectName("brand")
         nav.addWidget(brand)
         self.navigation = QListWidget()
+        self.navigation.setObjectName('navigation')
+        self.navigation.setSpacing(3)
         self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings"])
         nav.addWidget(self.navigation, 1)
         nav.addWidget(QLabel("SENTINEL  /  v" + __version__))
@@ -167,21 +171,31 @@ class MainWindow(QMainWindow):
         outer.addWidget(self.pages, 1)
         dashboard = QWidget()
         dash = QVBoxLayout(dashboard)
+        dash.setContentsMargins(24, 24, 24, 24)
+        dash.setSpacing(18)
         dash.addWidget(heading)
         dash.addWidget(subtitle)
         cards = QHBoxLayout()
+        cards.setSpacing(24)
         self.metrics = []
         for label in ("Cached entries", "Current subnet", "Outside subnet", "Trusted entries"):
             frame = QFrame()
             frame.setObjectName("metric")
             card = QVBoxLayout(frame)
-            card.addWidget(QLabel(label))
+            card.setContentsMargins(0, 12, 0, 12)
+            caption = QLabel(label)
+            caption.setObjectName('subtitle')
+            card.addWidget(caption)
             value = QLabel("—")
             value.setObjectName("metricValue")
             card.addWidget(value)
             self.metrics.append(value)
             cards.addWidget(frame)
         dash.addLayout(cards)
+        separator = QFrame()
+        separator.setObjectName('separator')
+        separator.setFixedHeight(1)
+        dash.addWidget(separator)
         dash.addWidget(self.summary)
         dash.addWidget(self.events)
         dash.addWidget(self.alert_status)
@@ -190,9 +204,13 @@ class MainWindow(QMainWindow):
         inventory = QWidget()
         inv = QVBoxLayout(inventory)
         inv.addWidget(QLabel("DEVICE INVENTORY"))
-        inv.addWidget(self.search)
-        inv.addWidget(self.current_only)
-        inv.addWidget(trust_button)
+        inv.setContentsMargins(24, 20, 24, 20)
+        inv.setSpacing(12)
+        filters = QHBoxLayout()
+        filters.addWidget(self.search, 1)
+        filters.addWidget(self.current_only)
+        filters.addWidget(trust_button)
+        inv.addLayout(filters)
         inv.addWidget(self.table, 1)
         self.table.setColumnHidden(5, True)
         self.table.setColumnHidden(8, True)
@@ -220,12 +238,16 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.vendor_button)
         settings_layout.addWidget(self.update_button)
         settings_layout.addWidget(self.alerts)
+        for button in (self.vendor_button, self.update_button):
+            button.setMaximumWidth(260)
         settings_layout.addStretch()
         self.pages.addWidget(settings)
         # Shared controls remain available regardless of the selected page.
         content = QWidget()
         content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(16, 16, 16, 12)
         controls = QHBoxLayout()
+        self.scan_button.setObjectName('primary')
         controls.addWidget(self.scan_button)
         controls.addWidget(self.monitor_button)
         controls.addWidget(self.interval)
@@ -242,23 +264,39 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(shell)
         root.deleteLater()
         self.setStyleSheet("""
-            QMainWindow, QWidget { background: #0d141f; color: #e5edf7; font: 11pt 'Segoe UI'; }
-            QWidget#sidebar { background: #101d2b; }
-            QLabel#brand { font-size: 15pt; font-weight: 700; padding: 12px; }
-            QListWidget { background: #121e2b; border: 0; }
-            QListWidget::item { padding: 12px; }
-            QListWidget::item:selected { background: #356fa5; }
-            QFrame#metric { background: #19293a; border: 1px solid #273b50; border-radius: 8px; }
-            QLabel#metricValue { font-size: 26pt; font-weight: 700; }
-            QLabel#heading { font-size: 23pt; font-weight: 700; color: #e7f1ff; }
-            QLabel#subtitle { color: #90a8c1; }
-            QPushButton { background: #356fa5; border: 0; border-radius: 8px; padding: 11px 17px; font-weight: 600; }
-            QPushButton:hover { background: #4487c1; }
-            QPushButton:disabled { background: #334458; color: #9cafc2; }
-            QTableWidget { background: #121e2b; alternate-background-color: #19293a; border: 1px solid #273b50; gridline-color: #273b50; }
-            QHeaderView::section { background: #23374c; color: #dceafb; padding: 9px; border: 0; }
+            QMainWindow, QWidget { background: #14171c; color: #e0e5ec; font: 10pt 'Segoe UI'; }
+            QWidget#sidebar { background: #101318; border-right: 1px solid #282e37; }
+            QLabel { background: transparent; }
+            QLabel#brand { font-size: 15pt; font-weight: 650; padding: 8px; color: #f1f4f8; }
+            QLabel#heading { font-size: 25pt; font-weight: 600; color: #f1f4f8; }
+            QLabel#subtitle { color: #929eae; }
+            QFrame#metric { background: transparent; border: none; }
+            QLabel#metricValue { font-size: 29pt; font-weight: 500; color: #f1f4f8; }
+            QFrame#separator { background: #303640; border: none; }
+            QListWidget { background: transparent; border: none; outline: none; }
+            QListWidget::item { padding: 9px 12px; border-radius: 5px; }
+            QListWidget::item:hover { background: #20262f; }
+            QListWidget::item:selected { background: #252f3e; color: #a9ccff; }
+            QPushButton { background: #222832; border: 1px solid #343d49; border-radius: 5px; padding: 7px 13px; font-weight: 500; }
+            QPushButton:hover { background: #303a48; }
+            QPushButton#primary { background: #345b88; border-color: #345b88; color: #ffffff; }
+            QPushButton#primary:hover { background: #426e9e; }
+            QPushButton:disabled { background: #1b2028; color: #697583; }
+            QLineEdit, QSpinBox { background: #1b2028; border: 1px solid #343d49; border-radius: 5px; padding: 6px 9px; selection-background-color: #345b88; }
+            QLineEdit:focus, QSpinBox:focus { border-color: #779ac4; }
+            QTableWidget { background: #171b21; alternate-background-color: #1b2027; border: none; selection-background-color: #293b51; selection-color: #ffffff; }
+            QHeaderView::section { background: #20252d; color: #a8b3c2; padding: 8px; border: none; border-bottom: 1px solid #343d49; font-size: 9pt; }
+            QScrollBar:vertical { background: #14171c; width: 10px; }
+            QScrollBar::handle:vertical { background: #3a4553; min-height: 24px; border-radius: 4px; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+            QProgressBar { border: none; background: #222832; max-height: 4px; }
+            QProgressBar::chunk { background: #779ac4; }
         """)
-        self.table.setAlternatingRowColors(True)
+        for table in (self.table, self.activity_table):
+            table.setAlternatingRowColors(True)
+            table.setShowGrid(False)
+            table.verticalHeader().hide()
+            table.verticalHeader().setDefaultSectionSize(34)
 
     def refresh_activity(self):
         try:

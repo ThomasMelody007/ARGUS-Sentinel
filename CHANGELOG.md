@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.1 — Interface refinement
+- Flatten dashboard metrics and sidebar surfaces.
+- Refine typography, compact controls, table styling and inventory filters.
+- Preserve existing monitoring and inventory functionality; interactive map remains planned.
+
 ## v0.4.0 — Workspace redesign
 - Five-page sidebar workspace and shared monitoring controls.
 - Dashboard counters, compact inventory and embedded activity history.
