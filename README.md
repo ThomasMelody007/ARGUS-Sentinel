@@ -4,7 +4,7 @@
 
 ARGUS Sentinel is an early-stage, Windows-first network intelligence desktop application developed by **ARGUS Intelligence**.
 
-> **Status: v0.2.3 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
+> **Status: v0.2.4 prototype.** The current build reads the local Windows ARP cache and records observed devices in SQLite. It does **not** yet perform active subnet discovery, continuous monitoring, packet capture, bandwidth analysis, threat detection or AI analysis.
 
 ## Features available now
 - Double-click device details and persistent local custom names (keyed by MAC address)
@@ -53,3 +53,6 @@ py -m pytest -q
 ```
 
 © 2026 ARGUS Intelligence. All rights reserved for original code unless a licence is added. Dependencies retain their own licences.
+
+## Offline vendor lookup
+Download IEEE registry CSV files from https://standards-oui.ieee.org/oui/oui.csv (MA-L), https://standards-oui.ieee.org/oui28/mam.csv (MA-M), or https://standards-oui.ieee.org/oui36/oui36.csv (MA-S). Use Import vendor CSV in the app. Imports merge and persist locally. No registry is bundled. Registered organization is not necessarily the device manufacturer; private MACs are not attributed. Category hints are limited to local computer and VRRP router. Hostnames and active scanning remain pending.

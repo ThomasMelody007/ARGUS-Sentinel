@@ -8,13 +8,16 @@ from PySide6.QtCore import QObject, QThread, Signal, Slot, Qt, QSettings
 from PySide6.QtWidgets import (
     QApplication, QLabel, QMainWindow, QPushButton, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QHBoxLayout, QWidget, QHeaderView,
-    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog,
+    QMessageBox, QLineEdit, QProgressBar, QCheckBox, QInputDialog, QFileDialog,
 )
 
 from . import __version__
 from .scanner import Device, discover
 from .storage import save_devices
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
+
+
+from .vendors import VendorRegistry, category_hint
 
 
 class IPItem(QTableWidgetItem):
@@ -45,6 +48,7 @@ class MainWindow(QMainWindow):
         self.worker: ScannerWorker | None = None
         self.closing = False
         self.settings = QSettings('ARGUS Intelligence', 'Sentinel')
+        self.vendors = VendorRegistry()
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -62,24 +66,29 @@ class MainWindow(QMainWindow):
         self.scan_button.clicked.connect(self.start_scan)
         toolbar.addWidget(self.summary)
         toolbar.addStretch()
+        self.vendor_button = QPushButton('Import vendor CSV')
+        self.vendor_button.clicked.connect(self.import_vendors)
+        toolbar.addWidget(self.vendor_button)
         toolbar.addWidget(self.scan_button)
         layout.addLayout(toolbar)
         self.network_label = QLabel(interfaces())
         self.network_label.setWordWrap(True)
         layout.addWidget(self.network_label)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('Filter by IP, MAC, subnet or identity hint…')
+        self.search.setPlaceholderText('Filter by IP, MAC, vendor, name or subnet…')
         self.search.textChanged.connect(self.filter_rows)
         layout.addWidget(self.search)
         self.current_only = QCheckBox('Current subnets only')
         self.current_only.toggled.connect(lambda _: self.filter_rows(self.search.text()))
         layout.addWidget(self.current_only)
 
-        self.table = QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT", "CUSTOM NAME"])
+        self.table = QTableWidget(0, 9)
+        self.table.setHorizontalHeaderLabels(["IP ADDRESS", "MAC ADDRESS", "DISCOVERY SOURCE", "MAC TYPE", "SUBNET", "IDENTITY HINT", "CUSTOM NAME", "REGISTERED VENDOR", "CATEGORY"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        for col, width in enumerate((150, 180, 180, 190, 210, 300, 180)):
+        for col, width in enumerate((130, 150, 145, 150, 175, 190, 130, 180, 130)):
             self.table.setColumnWidth(col, width)
+        self.table.setColumnHidden(2, True)
+        self.table.setColumnHidden(3, True)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.cellDoubleClicked.connect(self.device_details)
@@ -131,7 +140,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(len(devices))
         entries = local_interfaces()
         for row, device in enumerate(devices):
-            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str))):
+            for column, value in enumerate((device.ip, device.mac, device.source, mac_type(device.mac), subnet_status(device.ip, entries), identity_hint(device.mac), self.settings.value('names/' + device.mac, '', type=str), self.vendors.lookup(device.mac), category_hint(device.mac, subnet_status(device.ip, entries)))):
                 item = IPItem(value) if column == 0 else QTableWidgetItem(value)
                 item.setToolTip(value)
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
@@ -142,6 +151,19 @@ class MainWindow(QMainWindow):
         current = sum(subnet_status(d.ip, entries) != "Outside current subnets" for d in devices)
         self.summary.setText(f"{len(devices)} cached | {current} current subnet | {len(devices)-current} outside")
         self.status.setText(f"Refreshed at {datetime.now().strftime('%H:%M:%S')} — results are not a complete network scan")
+
+    @Slot()
+    def import_vendors(self):
+        path, _ = QFileDialog.getOpenFileName(self, 'Import IEEE registry CSV', '', 'CSV files (*.csv)')
+        if not path:
+            return
+        try:
+            count = self.vendors.import_csv(path)
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, 'Vendor import failed', str(error))
+            return
+        QMessageBox.information(self, 'Vendor registry', f'{count} prefixes imported. Refresh to apply.')
+        self.start_scan()
 
     @Slot(int, int)
     def device_details(self, row, column):

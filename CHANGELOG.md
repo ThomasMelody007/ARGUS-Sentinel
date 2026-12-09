@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.4 — Offline vendor lookup
+- Import and persist IEEE registry CSV files with longest-prefix lookup.
+- Add registered vendor and conservative category columns.
+- Hide redundant source and MAC type columns from the main table; retain them in details.
+- No bundled registry, hostname resolution or active scanning.
+
 ## v0.2.3 — Device profiles
 - Double-click a cached device to inspect its details and assign a persistent local custom name.
 - Custom names are searchable and keyed by MAC address; randomized addresses may change.
