@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.0 — Traffic intelligence
+- Dedicated local interface traffic page with opt-in one-second sampling.
+- Download/upload rates, OS byte totals and rolling 120-sample graph.
+- Interface selection and refresh controls; no packet capture or per-device attribution.
+
 ## v0.4.4 — Device intelligence styling
 - Replace boxed detail table with aligned, selectable text fields.
 - Larger device heading, readable UTC timestamps, trust and event colours.
