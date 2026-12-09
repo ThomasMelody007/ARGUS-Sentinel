@@ -62,3 +62,15 @@ def recent_changes(path=None):
     with sqlite3.connect(db) as connection:
         _events(connection)
         return connection.execute("SELECT observed,event,ip,mac,scope FROM cache_events ORDER BY id DESC LIMIT 500").fetchall()
+
+
+def device_history(mac, path=None):
+    db = path or database_path()
+    if not db.exists():
+        return [], []
+    with sqlite3.connect(db) as connection:
+        _events(connection)
+        exists = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='devices'").fetchone()
+        observations = connection.execute("SELECT ip, first_seen, last_seen FROM devices WHERE mac=? ORDER BY last_seen DESC LIMIT 100", (mac,)).fetchall() if exists else []
+        events = connection.execute("SELECT observed,event,ip,scope FROM cache_events WHERE mac=? ORDER BY id DESC LIMIT 100", (mac,)).fetchall()
+        return observations, events

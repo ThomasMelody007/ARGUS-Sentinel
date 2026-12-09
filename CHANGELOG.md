@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.3 — Device intelligence
+- Dedicated device detail dialog with observation timestamps, historical IPs and per-MAC activity.
+- Inspect selected devices from either map layout; preserve custom name editing.
+- History is local and MAC-based, not verified identity. Hostname resolution remains planned.
+
 ## v0.4.2 — Spider map view
 - Toggle between original grid and radial subnet grouping.
 - Preserve device selection, trust colours, monitoring and zoom controls.

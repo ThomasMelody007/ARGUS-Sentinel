@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .observation_map import ObservationMap
 from .scanner import Device, discover
-from .storage import save_devices, read_history, record_changes, recent_changes
+from .storage import save_devices, read_history, record_changes, recent_changes, device_history
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
 
 
@@ -238,6 +238,10 @@ class MainWindow(QMainWindow):
         self.map_details = QLabel('Select a device node to inspect its details.')
         self.map_details.setWordWrap(True)
         net.addWidget(self.map_details)
+        self.map_selection = None
+        inspect_button = QPushButton('Inspect selected device')
+        inspect_button.clicked.connect(self.inspect_map_device)
+        net.addWidget(inspect_button)
         self.pages.addWidget(network)
         settings = QWidget()
         settings_layout = QVBoxLayout(settings)
@@ -300,7 +304,17 @@ class MainWindow(QMainWindow):
                 self.activity_table.setItem(row, col, QTableWidgetItem(value))
         self.activity_table.resizeColumnsToContents()
 
+    def inspect_map_device(self):
+        if self.map_selection is None:
+            return
+        for r in range(self.table.rowCount()):
+            if tuple(self.table.item(r,c).text() for c in (0,1)) == self.map_selection:
+                self.device_details(r, 0)
+                return
+        QMessageBox.information(self, 'Device details', 'This observation is no longer in the current inventory.')
+
     def map_device_selected(self, row):
+        self.map_selection = tuple(row[:2])
         self.map_details.setText(' | '.join([row[0], row[1], row[6] or 'Unnamed', row[7], row[9]]))
 
     def refresh_metrics(self):
@@ -501,20 +515,64 @@ class MainWindow(QMainWindow):
     @Slot(int, int)
     def device_details(self, row, column):
         values = [self.table.item(row, c).text() for c in range(self.table.columnCount())]
-        details = '\n'.join(self.table.horizontalHeaderItem(c).text() + ': ' + value for c, value in enumerate(values))
-        history = read_history(values[0], values[1])
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Device intelligence — ' + values[0])
+        dialog.resize(850, 620)
+        layout = QVBoxLayout(dialog)
+        heading = QLabel(values[6] or values[7] or values[0])
+        heading.setObjectName('heading')
+        layout.addWidget(heading)
+        layout.addWidget(QLabel('Cached observation • identity and connectivity are not verified'))
+        details = QTableWidget(len(values), 2)
+        details.setHorizontalHeaderLabels(['FIELD', 'VALUE'])
+        details.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        for c, value in enumerate(values):
+            details.setItem(c, 0, QTableWidgetItem(self.table.horizontalHeaderItem(c).text()))
+            details.setItem(c, 1, QTableWidgetItem(value))
+        details.horizontalHeader().setStretchLastSection(True)
+        details.verticalHeader().hide()
+        layout.addWidget(details, 2)
+        try:
+            history = read_history(values[0], values[1])
+            observations, events = device_history(values[1])
+        except Exception as error:
+            history, observations, events = None, [], []
+            layout.addWidget(QLabel('History unavailable: ' + str(error)))
         if history:
-            details += '\nFirst cached observation (UTC): ' + history[0] + '\nLast cached observation (UTC): ' + history[1]
-        name, accepted = QInputDialog.getText(self, 'Device details / custom name', details + '\n\nLocal custom name:', text=values[6])
-        if accepted:
-            self.settings.setValue('names/' + values[1], name.strip())
+            layout.addWidget(QLabel('First cached observation (UTC): ' + history[0]))
+            layout.addWidget(QLabel('Last cached observation (UTC): ' + history[1]))
+        layout.addWidget(QLabel('Previously observed IP addresses for this MAC (up to 100): ' + ', '.join(r[0] for r in observations)))
+        layout.addWidget(QLabel('Recent activity for this MAC — UTC (up to 100 events)'))
+        activity = QTableWidget(len(events), 4)
+        activity.setHorizontalHeaderLabels(['UTC TIME', 'EVENT', 'IP', 'SUBNET'])
+        activity.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        for r, event in enumerate(events):
+            for c, value in enumerate(event):
+                activity.setItem(r, c, QTableWidgetItem(value))
+        activity.resizeColumnsToContents()
+        layout.addWidget(activity, 1)
+        controls = QHBoxLayout()
+        name = QLineEdit(values[6])
+        name.setPlaceholderText('Local custom name')
+        controls.addWidget(name, 1)
+        save = QPushButton('Save name')
+        save.clicked.connect(dialog.accept)
+        controls.addWidget(save)
+        close = QPushButton('Close')
+        close.clicked.connect(dialog.reject)
+        controls.addWidget(close)
+        layout.addLayout(controls)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            custom = name.text().strip()
+            self.settings.setValue('names/' + values[1], custom)
             self.table.setSortingEnabled(False)
             for r in range(self.table.rowCount()):
                 if self.table.item(r, 1).text() == values[1]:
-                    self.table.item(r, 6).setText(name.strip())
-                    self.table.item(r, 6).setToolTip(name.strip())
+                    self.table.item(r, 6).setText(custom)
+                    self.table.item(r, 6).setToolTip(custom)
             self.table.setSortingEnabled(True)
             self.filter_rows(self.search.text())
+            self.refresh_metrics()
 
     @Slot(str)
     def filter_rows(self, query: str) -> None:
