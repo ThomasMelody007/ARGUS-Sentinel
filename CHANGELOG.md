@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.3 — Device security profiles
+- Dedicated selectable device profile with identity, trust, review indicators and service observations.
+- Retain latest service check per unambiguous IP/MAC association in memory (up to 500).
+- Show timestamps and limitations; no vulnerability score or persistent history.
+
 ## v0.6.2 — Observation change indicators
 - Review multiple MACs per IP, multiple IPs per MAC and changed IP/MAC associations across comparable cached snapshots.
 - Findings included in existing security CSV export; no attack attribution.
