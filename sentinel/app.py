@@ -16,6 +16,7 @@ from . import __version__
 from .observation_map import ObservationMap
 from .traffic import TrafficPage
 from .protocol import ProtocolPage
+from .security import SecurityPage
 from .scanner import Device, discover
 from .storage import save_devices, read_history, record_changes, recent_changes, device_history
 from .network import interfaces, mac_type, local_interfaces, subnet_status, ip_sort_key, identity_hint
@@ -163,7 +164,7 @@ class MainWindow(QMainWindow):
         brand.setObjectName("brand")
         nav.addWidget(brand)
         self.navigation = QListWidget()
-        self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings", "Traffic intelligence", "Protocol analysis"])
+        self.navigation.addItems(["Dashboard", "Device inventory", "Activity centre", "Network overview", "Settings", "Traffic intelligence", "Protocol analysis", "Cybersecurity centre"])
         nav.addWidget(self.navigation, 1)
         nav.addWidget(QLabel("SENTINEL  /  v" + __version__))
         outer.addWidget(sidebar)
@@ -258,6 +259,8 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.traffic_page)
         self.protocol_page = ProtocolPage()
         self.pages.addWidget(self.protocol_page)
+        self.security_page = SecurityPage()
+        self.pages.addWidget(self.security_page)
         # Shared controls remain available regardless of the selected page.
         content = QWidget()
         content_layout = QVBoxLayout(content)
@@ -331,6 +334,8 @@ class MainWindow(QMainWindow):
         for label, value in zip(self.metrics, (rows, current, rows-current, trusted)):
             label.setText(str(value))
         self.observation_map.update_devices([tuple(self.table.item(r,c).text() for c in range(self.table.columnCount())) for r in range(rows)], local_interfaces())
+        if hasattr(self, 'security_page'):
+            self.security_page.update_devices([tuple(self.table.item(r,c).text() for c in range(self.table.columnCount())) for r in range(rows)])
         self.network_groups.clear()
         groups = {}
         for r in range(rows):

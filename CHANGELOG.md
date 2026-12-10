@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.0 — Cybersecurity centre
+- Observation-based trust and scope review dashboard.
+- Device review indicators and recommended manual checks.
+- No vulnerability or attack detection claims.
+
 ## v0.5.2 — Protocol analysis
 - Optional authorised interface capture with Scapy, non-promiscuous mode and bounded metadata history.
 - Protocol counts, percentages, addresses, ports and packet lengths.
