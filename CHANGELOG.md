@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.0 — Security history and ARGUS AI foundation
+- Local SQLite security history, bounded to 5,000 records; view/export latest 500.
+- Persist matching device service checks across restarts.
+- Offline rule-based explanation of current findings and latest service check.
+- No external AI API or confirmed threat attribution.
+
 ## v0.6.3 — Device security profiles
 - Dedicated selectable device profile with identity, trust, review indicators and service observations.
 - Retain latest service check per unambiguous IP/MAC association in memory (up to 500).

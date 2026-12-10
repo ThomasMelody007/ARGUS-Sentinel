@@ -1,5 +1,7 @@
 """Observation-based security review; not a vulnerability scanner."""
 import csv
+from .security_history import record, recent, latest_check
+from .intelligence import explain
 from collections import defaultdict
 from .indicators import review_observations
 import socket
@@ -7,7 +9,7 @@ import ipaddress
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QPushButton, QCheckBox, QFileDialog, QMessageBox, QDialog, QGridLayout, QScrollArea
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QTableWidget, QTableWidgetItem, QHeaderView, QComboBox, QPushButton, QCheckBox, QFileDialog, QMessageBox, QDialog, QGridLayout, QScrollArea, QPlainTextEdit
 from PySide6.QtGui import QColor
 
 PORTS = {22:'SSH', 80:'HTTP', 443:'HTTPS', 445:'SMB', 3389:'RDP', 8080:'HTTP alternate'}
@@ -63,6 +65,13 @@ class SecurityPage(QWidget):
         profile.clicked.connect(self.inspect_profile)
         profile_controls.addWidget(profile)
         layout.addLayout(profile_controls)
+        extra = QHBoxLayout()
+        for label, callback in [('Security history',self.show_history),('ARGUS AI',self.show_intelligence),('Export history CSV',self.export_history)]:
+            button = QPushButton(label)
+            button.clicked.connect(callback)
+            extra.addWidget(button)
+        layout.addLayout(extra)
+        self.logged_findings = set()
         self.devices = []
         self.service_history = {}
         self.check_identity = None
@@ -141,6 +150,13 @@ class SecurityPage(QWidget):
             self.previous_scope = scope
         findings.extend(self.changes)
         self.findings = findings
+        current_findings = set(findings)
+        try:
+            for row in sorted(current_findings-self.logged_findings):
+                record('Review indicator',row[1],'',row)
+            self.logged_findings = current_findings
+        except Exception as error:
+            self.result.setText('History write failed: '+str(error))
         self.summary.setText(f'{len(findings)} review indicators • manual trust is not authentication.')
         self.table.setRowCount(len(findings))
         for r,row in enumerate(findings):
@@ -177,6 +193,10 @@ class SecurityPage(QWidget):
                 if len(self.service_history) >= 500 and self.check_identity not in self.service_history:
                     self.service_history.pop(next(iter(self.service_history)))
                 self.service_history[self.check_identity] = (self.checked_at, list(self.port_results))
+                try:
+                    record('Service check',*self.check_identity,self.port_results)
+                except Exception as error:
+                    QMessageBox.warning(self,'History write failed',str(error))
             self.ports.setRowCount(len(self.port_results))
             for r,row in enumerate(self.port_results):
                 for c,value in enumerate(row):
@@ -255,6 +275,11 @@ class SecurityPage(QWidget):
             content.addWidget(QLabel('No current review indicators. This does not establish safety.'))
         content.addWidget(QLabel('OBSERVED TCP SERVICES'))
         record = self.service_history.get((d[0],d[1]))
+        if not record:
+            try:
+                record = latest_check(d[0],d[1])
+            except Exception as error:
+                content.addWidget(QLabel('History unavailable: '+str(error)))
         if record:
             checked_at, ports = record
             content.addWidget(QLabel('Last check (UTC): '+checked_at))
@@ -269,7 +294,7 @@ class SecurityPage(QWidget):
                     table.setItem(r,c,QTableWidgetItem(value))
             content.addWidget(table)
         else:
-            content.addWidget(QLabel('No matching service check recorded in this session.'))
+            content.addWidget(QLabel('No matching service check recorded.'))
         note = QLabel('Review device identity, disable unnecessary services and keep software updated. Cached identity and port-based service hints are not verified. Results may be stale.')
         note.setWordWrap(True)
         note.setObjectName('subtitle')
@@ -279,3 +304,55 @@ class SecurityPage(QWidget):
         close.clicked.connect(dialog.accept)
         layout.addWidget(close)
         dialog.exec()
+
+    def show_intelligence(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle('ARGUS AI — offline analysis')
+        dialog.resize(720,520)
+        layout = QVBoxLayout(dialog)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(explain(self.devices,self.findings,self.port_results))
+        layout.addWidget(text)
+        close = QPushButton('Close')
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
+
+    def show_history(self):
+        try:
+            rows = recent()
+        except Exception as error:
+            QMessageBox.warning(self,'History unavailable',str(error))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Security history — latest 500 records')
+        dialog.resize(900,600)
+        layout = QVBoxLayout(dialog)
+        table = QTableWidget(len(rows),5)
+        table.setHorizontalHeaderLabels(['UTC','TYPE','IP','MAC','DETAILS'])
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for r,row in enumerate(rows):
+            for c,value in enumerate(row):
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
+                table.setItem(r,c,item)
+        layout.addWidget(table)
+        close = QPushButton('Close')
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec()
+
+    def export_history(self):
+        path,_ = QFileDialog.getSaveFileName(self,'Export recent security history','security-history.csv','CSV (*.csv)')
+        if not path:
+            return
+        try:
+            rows = recent()
+            with open(path,'w',newline='',encoding='utf-8') as file:
+                writer = csv.writer(file)
+                writer.writerow(['UTC','Type','IP','MAC','Details'])
+                writer.writerows([[("'"+v if v.startswith(('=','+','-','@')) else v) for v in row] for row in rows])
+        except Exception as error:
+            QMessageBox.warning(self,'Export failed',str(error))
