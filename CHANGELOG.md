@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0 — Advanced intelligence workspace
+- Dedicated ARGUS AI sidebar workspace with interactive offline topic queries.
+- Heuristic review ordering, device/trust summaries and capture-session protocol statistics.
+- Recent sample source frequency analysis; no payload retention or threat attribution.
+- Existing security history and device profiles retained.
+
 ## v0.7.0 — Security history and ARGUS AI foundation
 - Local SQLite security history, bounded to 5,000 records; view/export latest 500.
 - Persist matching device service checks across restarts.
