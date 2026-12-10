@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.1 — Local connection and capture review
+- Local socket inventory with process names, endpoints, status and search.
+- Offline PCAP/PCAPNG header review, limited to 500 packets.
+- No per-process byte accounting or full packet decoding.
+
 ## v0.9.0 — Branding and release preparation
 - Runtime vector eye emblem and application window icon.
 - About and credits page with repository and changelog links.
