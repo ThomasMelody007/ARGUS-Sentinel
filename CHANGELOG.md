@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.1 — Authorised service checks
+- Explicit opt-in single-device TCP checks for six common ports on cached private local addresses.
+- Background worker, port-based service hints and CSV security review export.
+- No vulnerability verification or automated attack detection.
+
 ## v0.6.0 — Cybersecurity centre
 - Observation-based trust and scope review dashboard.
 - Device review indicators and recommended manual checks.
