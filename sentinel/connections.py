@@ -43,7 +43,7 @@ class ConnectionsPage(QWidget):
                 return f'[{a.ip}]:{a.port}' if a else '—'
             for i,v in enumerate((names[c.pid],str(c.pid or '—'),endpoint(c.laddr),endpoint(c.raddr),c.status)):
                 self.table.setItem(r,i,QTableWidgetItem(v))
-        self.status.setText(f'{len(connections)} local socket observations. Permissions may limit visibility. Socket counts are not per-app bandwidth.')
+        self.status.setText(f'{len(connections)} local socket observations across {len(names)} PID groups; {sum(c.status=="ESTABLISHED" for c in connections)} established.  Permissions may limit visibility. Socket counts are not per-app bandwidth.')
         self.filter(self.search.text())
     def filter(self,query):
         for r in range(self.table.rowCount()):

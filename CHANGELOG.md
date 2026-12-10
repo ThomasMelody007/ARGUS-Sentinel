@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.9.4 — Network report intelligence
+- Import Nmap XML host, address, hostname and service observations.
+- Filter offline capture headers and show local connection counts.
+- Active Nmap execution, per-process bandwidth and topology changes remain outstanding.
+
 ## v0.9.1 — Local connection and capture review
 - Local socket inventory with process names, endpoints, status and search.
 - Offline PCAP/PCAPNG header review, limited to 500 packets.

@@ -1,5 +1,5 @@
 """Inspect existing authorised capture files without transmitting packets."""
-from PySide6.QtWidgets import QWidget,QVBoxLayout,QLabel,QPushButton,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView,QMessageBox,QPlainTextEdit
+from PySide6.QtWidgets import QWidget,QVBoxLayout,QLabel,QPushButton,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView,QMessageBox,QPlainTextEdit,QLineEdit
 from PySide6.QtCore import Qt
 
 class CaptureReview(QWidget):
@@ -15,6 +15,10 @@ class CaptureReview(QWidget):
         button=QPushButton('Open capture file')
         button.clicked.connect(self.load)
         layout.addWidget(button)
+        self.search=QLineEdit()
+        self.search.setPlaceholderText('Filter packet headers or layers')
+        self.search.textChanged.connect(self.filter)
+        layout.addWidget(self.search)
         self.table=QTableWidget(0,4)
         self.table.setHorizontalHeaderLabels(['NUMBER','LENGTH','LAYERS','SUMMARY'])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -42,6 +46,11 @@ class CaptureReview(QWidget):
                     item=QTableWidgetItem(v)
                     item.setToolTip(v)
                     self.table.setItem(r,c,item)
+            self.filter(self.search.text())
             self.status.setText(f'{len(rows)} packet headers reviewed; limited to first 500. No payload displayed.')
         except Exception as error:
             QMessageBox.warning(self,'Capture review failed',str(error))
+
+    def filter(self,query):
+        for r in range(self.table.rowCount()):
+            self.table.setRowHidden(r,not any(query.lower() in self.table.item(r,c).text().lower() for c in range(4)))
