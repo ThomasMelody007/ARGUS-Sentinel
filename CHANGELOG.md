@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.5 — Offline packet inspection and export
+- Double-click to inspect supported packet header fields.
+- Export filtered imported packets to PCAP with explicit payload disclosure confirmation.
+- Original capture protected against accidental overwrite; mixed link types rejected.
+- Live capture remains metadata-only; offline review retains at most 500 packets.
+
 ## v0.9.4 — Network report intelligence
 - Import Nmap XML host, address, hostname and service observations.
 - Filter offline capture headers and show local connection counts.
