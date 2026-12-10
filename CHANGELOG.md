@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.2 — Observation change indicators
+- Review multiple MACs per IP, multiple IPs per MAC and changed IP/MAC associations across comparable cached snapshots.
+- Findings included in existing security CSV export; no attack attribution.
+- Reset scan permission when target selection changes.
+- Add indicator rule tests.
+
 ## v0.6.1 — Authorised service checks
 - Explicit opt-in single-device TCP checks for six common ports on cached private local addresses.
 - Background worker, port-based service hints and CSV security review export.

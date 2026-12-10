@@ -1,5 +1,7 @@
 """Observation-based security review; not a vulnerability scanner."""
 import csv
+from collections import defaultdict
+from .indicators import review_observations
 import socket
 import ipaddress
 from concurrent.futures import ThreadPoolExecutor
@@ -78,6 +80,10 @@ class SecurityPage(QWidget):
         self.checked_at = ''
         self.port_results = []
         self.findings = []
+        self.previous_devices = None
+        self.previous_scope = None
+        self.changes = []
+        self.targets.currentIndexChanged.connect(lambda _: self.permission.setChecked(False))
         self.poll = QTimer(self)
         self.poll.timeout.connect(self.finish_check)
 
@@ -109,6 +115,13 @@ class SecurityPage(QWidget):
                 findings.append(('Trust review',d[0],name,d[9],'Verify identity in device inventory'))
             if d[4]=='Outside current subnets':
                 findings.append(('Scope review',d[0],name,d[9],'Check whether cached entry is relevant'))
+        scope = tuple(sorted({d[4] for d in devices if d[4] != 'Outside current subnets'}))
+        current = [d for d in devices if d[4] != 'Outside current subnets']
+        if self.previous_devices != current:
+            self.changes = review_observations(current, self.previous_devices if scope == self.previous_scope else None)
+            self.previous_devices = current
+            self.previous_scope = scope
+        findings.extend(self.changes)
         self.findings = findings
         self.summary.setText(f'{len(findings)} review indicators • manual trust is not authentication.')
         self.table.setRowCount(len(findings))
