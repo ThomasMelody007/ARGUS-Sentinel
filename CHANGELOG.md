@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.9.0 — Branding and release preparation
+- Runtime vector eye emblem and application window icon.
+- About and credits page with repository and changelog links.
+- Manual/tag-triggered Windows portable build workflow with tests and compilation checks.
+- Npcap remains an external prerequisite for packet capture; installer not yet included.
+
 ## v0.8.0 — Advanced intelligence workspace
 - Dedicated ARGUS AI sidebar workspace with interactive offline topic queries.
 - Heuristic review ordering, device/trust summaries and capture-session protocol statistics.
